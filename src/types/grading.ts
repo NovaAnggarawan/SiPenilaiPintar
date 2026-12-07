@@ -107,3 +107,40 @@ export interface UploadMatchDiagnostic {
   unmatchedNisList: string[];
   timestamp: string;
 }
+
+export interface GitHubUser {
+  id: number;
+  login: string;
+  name: string | null;
+  avatar_url: string;
+  html_url: string;
+}
+
+export interface GitHubRepo {
+  id: number;
+  name: string;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+  html_url: string;
+  updated_at: string;
+  owner: {
+    login: string;
+  };
+}
+
+export interface GitHubConfigStatus {
+  configured: boolean;
+  callbackUrl: string;
+}
+
+export interface GitHubBackupResult {
+  message: string;
+  branch: string;
+  files: Array<{
+    path: string;
+    htmlUrl: string;
+    commitSha: string;
+  }>;
+}
+

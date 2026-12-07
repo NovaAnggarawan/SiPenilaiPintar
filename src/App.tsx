@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Database,
   FileSpreadsheet,
+  GitBranch,
   LayoutDashboard,
   Menu,
   RotateCcw,
@@ -12,6 +13,7 @@ import {
 import type { AttendanceMasterRecord } from '../server/seedData';
 import { AttendanceDbView } from './components/AttendanceDbView';
 import { FormulaConfigView } from './components/FormulaConfigView';
+import { GitHubIntegrationView } from './components/GitHubIntegrationView';
 import { GradeUploadView } from './components/GradeUploadView';
 import {
   LedgerDashboardView,
@@ -22,6 +24,7 @@ import type {
   AttendanceDbStatus,
   ComputedStudentReport,
   FormulaConfig,
+  GitHubUser,
   StudentRecord,
   UploadMatchDiagnostic,
 } from './types/grading';
@@ -29,7 +32,7 @@ import type { ParsedGradeRow } from './utils/fileParsers';
 import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from './utils/formulaEngine';
 import { exportToExcel } from './utils/reportExporters';
 
-type WorkspaceTab = 'ledger' | 'upload' | 'formula' | 'attendance';
+type WorkspaceTab = 'ledger' | 'upload' | 'formula' | 'attendance' | 'github';
 
 interface ServerStatePayload {
   students: StudentRecord[];
@@ -43,6 +46,7 @@ const TAB_LABELS: Record<WorkspaceTab, string> = {
   upload: 'Upload & Konversi Nilai',
   formula: 'Formula Pembobotan',
   attendance: 'Database Absensi',
+  github: 'Integrasi GitHub',
 };
 
 export default function App() {
@@ -65,6 +69,8 @@ export default function App() {
 
   const [kelasFilter, setKelasFilter] = useState<string>('ALL');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [githubSessionToken, setGithubSessionToken] = useState<string | null>(null);
+  const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
 
   const applyServerState = useCallback((data: ServerStatePayload) => {
     setStudents(data.students);
@@ -236,6 +242,7 @@ export default function App() {
     { id: 'upload', label: 'Upload & Konversi Nilai', icon: Upload },
     { id: 'formula', label: 'Formula Pembobotan', icon: SlidersHorizontal },
     { id: 'attendance', label: 'Database Absensi', icon: Database },
+    { id: 'github', label: 'Integrasi GitHub', icon: GitBranch },
   ];
 
   const filteredForExport = useMemo(() => {
@@ -429,6 +436,23 @@ export default function App() {
                   onSyncExternalUrl={handleSyncExternalUrl}
                   onImportAttendance={handleImportAttendance}
                   onUpdateAttendanceRow={handleUpdateAttendanceRow}
+                />
+              )}
+
+              {activeTab === 'github' && (
+                <GitHubIntegrationView
+                  sessionToken={githubSessionToken}
+                  user={githubUser}
+                  onAuthSuccess={(token, user) => {
+                    setGithubSessionToken(token);
+                    setGithubUser(user);
+                  }}
+                  onDisconnected={() => {
+                    setGithubSessionToken(null);
+                    setGithubUser(null);
+                  }}
+                  onDatabaseRestored={fetchState}
+                  studentCount={students.length}
                 />
               )}
             </>

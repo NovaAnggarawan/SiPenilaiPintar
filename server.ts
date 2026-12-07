@@ -1,3 +1,5 @@
+import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -11,12 +13,184 @@ import {
 } from './server/seedData';
 import type {
   FormulaConfig,
+  GitHubRepo,
+  GitHubUser,
   JenisKelamin,
 } from './src/types/grading';
-import { DEFAULT_FORMULA_CONFIG } from './src/utils/formulaEngine';
+import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from './src/utils/formulaEngine';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.resolve(DATA_DIR, 'school-db.json');
+
+interface OAuthStateEntry {
+  redirectUri: string;
+  createdAt: number;
+}
+
+interface GitHubSessionEntry {
+  accessToken: string;
+  user: GitHubUser;
+  createdAt: number;
+}
+
+const githubOauthStates = new Map<string, OAuthStateEntry>();
+const githubSessions = new Map<string, GitHubSessionEntry>();
+
+function pruneGitHubStores() {
+  const now = Date.now();
+  for (const [key, val] of githubOauthStates.entries()) {
+    if (now - val.createdAt > 10 * 60 * 1000) {
+      githubOauthStates.delete(key);
+    }
+  }
+  for (const [key, val] of githubSessions.entries()) {
+    if (now - val.createdAt > 24 * 60 * 60 * 1000) {
+      githubSessions.delete(key);
+    }
+  }
+}
+
+function isAllowedPublicUrl(parsed: URL): boolean {
+  if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host === '169.254.169.254' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return false;
+  }
+  if (/^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) {
+    return false;
+  }
+  const m172 = host.match(/^172\.(\d+)\./);
+  if (m172) {
+    const oct = Number(m172[1]);
+    if (oct >= 16 && oct <= 31) return false;
+  }
+  return true;
+}
+
+function getGitHubRedirectUri(originHint?: string): string {
+  const appUrl = (process.env.APP_URL || '').trim();
+  if (appUrl && appUrl !== 'MY_APP_URL') {
+    try {
+      const parsed = new URL(appUrl);
+      return `${parsed.origin}/auth/callback`;
+    } catch {
+      // Fallback below
+    }
+  }
+  if (originHint) {
+    try {
+      const parsed = new URL(originHint);
+      if (parsed.hostname.endsWith('.run.app') || parsed.hostname === 'localhost') {
+        return `${parsed.origin}/auth/callback`;
+      }
+    } catch {
+      // Ignore invalid hint
+    }
+  }
+  return 'http://localhost:3000/auth/callback';
+}
+
+function getBearerSession(req: express.Request): { token: string; session: GitHubSessionEntry } | null {
+  pruneGitHubStores();
+  const auth = req.headers.authorization || '';
+  const match = auth.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
+  if (!match) return null;
+  const token = match[1];
+  const session = githubSessions.get(token);
+  if (!session) return null;
+  return { token, session };
+}
+
+function isValidGitHubIdentifier(val: string): boolean {
+  return /^[a-zA-Z0-9_.-]{1,100}$/.test(val) && !val.includes('..');
+}
+
+function isValidBranchName(val: string): boolean {
+  return /^[a-zA-Z0-9_./-]{1,120}$/.test(val) && !val.includes('..') && !val.startsWith('/');
+}
+
+function sanitizeGitHubFolder(val: string): string {
+  const cleaned = val
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .filter((seg) => seg && seg !== '.' && seg !== '..' && /^[a-zA-Z0-9_.-]+$/.test(seg))
+    .join('/');
+  return cleaned || 'arsip-nilai';
+}
+
+function encodeGitHubPath(repoPath: string): string {
+  return repoPath
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+async function upsertGitHubRepoFile(params: {
+  accessToken: string;
+  owner: string;
+  repo: string;
+  branch: string;
+  filePath: string;
+  content: string;
+  message: string;
+}): Promise<{ path: string; htmlUrl: string; commitSha: string }> {
+  const { accessToken, owner, repo, branch, filePath, content, message } = params;
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodeGitHubPath(filePath)}`;
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'SiNilai-Hadir-App',
+    'Content-Type': 'application/json',
+  };
+
+  let existingSha: string | undefined;
+  const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+  if (checkRes.ok) {
+    const existingData = (await checkRes.json()) as { sha?: string };
+    existingSha = existingData.sha;
+  }
+
+  const putRes = await fetch(apiUrl, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({
+      message,
+      content: Buffer.from(content, 'utf-8').toString('base64'),
+      branch,
+      ...(existingSha ? { sha: existingSha } : {}),
+    }),
+  });
+
+  if (!putRes.ok) {
+    const errBody = await putRes.json().catch(() => ({}));
+    throw new Error(
+      (errBody as { message?: string }).message ||
+        `Gagal menyimpan ${filePath} ke GitHub (HTTP ${putRes.status}).`
+    );
+  }
+
+  const putData = (await putRes.json()) as {
+    content?: { path?: string; html_url?: string };
+    commit?: { sha?: string; html_url?: string };
+  };
+
+  return {
+    path: putData.content?.path || filePath,
+    htmlUrl: putData.commit?.html_url || putData.content?.html_url || '',
+    commitSha: putData.commit?.sha || '',
+  };
+}
 
 function normalizeScore(val: unknown, minVal = 40): number {
   if (val === null || val === undefined) return minVal;
@@ -195,8 +369,10 @@ async function startServer() {
     if (externalUrl && typeof externalUrl === 'string' && externalUrl.trim()) {
       try {
         const parsed = new URL(externalUrl.trim());
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-          return res.status(400).json({ error: 'Protokol URL harus http atau https.' });
+        if (!isAllowedPublicUrl(parsed)) {
+          return res.status(400).json({
+            error: 'URL harus menggunakan http/https publik dan tidak boleh mengarah ke jaringan lokal.',
+          });
         }
         const response = await fetch(parsed.toString(), { signal: AbortSignal.timeout(8000) });
         if (!response.ok) {
@@ -700,6 +876,522 @@ async function startServer() {
     const fresh = createInitialDatabase();
     saveDb(fresh);
     return res.json(buildStateResponse(fresh));
+  });
+
+  // ==========================================
+  // GitHub OAuth & Repository Integration API
+  // ==========================================
+  app.get('/api/github/config', (req, res) => {
+    const originHint = typeof req.query.origin === 'string' ? req.query.origin : undefined;
+    const configured = Boolean(
+      process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim()
+    );
+    res.json({
+      configured,
+      callbackUrl: getGitHubRedirectUri(originHint),
+    });
+  });
+
+  app.get('/api/github/auth/url', (req, res) => {
+    pruneGitHubStores();
+    const clientId = (process.env.GITHUB_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GITHUB_CLIENT_SECRET || '').trim();
+
+    if (!clientId || !clientSecret) {
+      return res.status(400).json({
+        error:
+          'GITHUB_CLIENT_ID dan GITHUB_CLIENT_SECRET belum diatur di Secrets AI Studio.',
+      });
+    }
+
+    const originHint = typeof req.query.origin === 'string' ? req.query.origin : undefined;
+    const redirectUri = getGitHubRedirectUri(originHint);
+    const state = crypto.randomBytes(24).toString('hex');
+    githubOauthStates.set(state, { redirectUri, createdAt: Date.now() });
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'repo read:user',
+      state,
+    });
+
+    res.json({
+      url: `https://github.com/login/oauth/authorize?${params.toString()}`,
+      redirectUri,
+    });
+  });
+
+  const handleGitHubCallback: express.RequestHandler = async (req, res) => {
+    pruneGitHubStores();
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
+
+    const sendPopupResult = (payload: Record<string, unknown>, messageText: string) => {
+      const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(`<!doctype html>
+<html lang="id">
+  <head><meta charset="utf-8"><title>Otorisasi GitHub - SiNilai Hadir</title></head>
+  <body style="font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#f8fafc;">
+    <p>${messageText}</p>
+    <script>
+      (function() {
+        var payload = ${safeJson};
+        if (window.opener) {
+          window.opener.postMessage(payload, '*');
+          window.close();
+        } else {
+          window.location.href = '/';
+        }
+      })();
+    </script>
+  </body>
+</html>`);
+    };
+
+    if (oauthError) {
+      return sendPopupResult(
+        { type: 'OAUTH_AUTH_ERROR', error: 'Otorisasi GitHub dibatalkan oleh pengguna.' },
+        'Otorisasi GitHub dibatalkan. Anda dapat menutup jendela ini.'
+      );
+    }
+
+    const savedState = githubOauthStates.get(state);
+    if (!code || !state || !savedState) {
+      return sendPopupResult(
+        { type: 'OAUTH_AUTH_ERROR', error: 'Parameter state OAuth tidak valid atau kedaluwarsa.' },
+        'Sesi otorisasi tidak valid atau kedaluwarsa. Silakan ulangi koneksi dari aplikasi.'
+      );
+    }
+    githubOauthStates.delete(state);
+
+    const clientId = (process.env.GITHUB_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GITHUB_CLIENT_SECRET || '').trim();
+    if (!clientId || !clientSecret) {
+      return sendPopupResult(
+        { type: 'OAUTH_AUTH_ERROR', error: 'Konfigurasi OAuth GitHub di server belum lengkap.' },
+        'Konfigurasi OAuth GitHub belum lengkap.'
+      );
+    }
+
+    try {
+      const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code,
+          redirect_uri: savedState.redirectUri,
+        }),
+      });
+
+      const tokenData = (await tokenRes.json()) as {
+        access_token?: string;
+        error?: string;
+        error_description?: string;
+      };
+
+      if (!tokenRes.ok || !tokenData.access_token) {
+        return sendPopupResult(
+          {
+            type: 'OAUTH_AUTH_ERROR',
+            error: tokenData.error_description || 'Gagal menukar kode OAuth menjadi token GitHub.',
+          },
+          'Gagal terhubung ke GitHub. Silakan coba lagi.'
+        );
+      }
+
+      const userRes = await fetch('https://api.github.com/user', {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'SiNilai-Hadir-App',
+        },
+      });
+
+      if (!userRes.ok) {
+        return sendPopupResult(
+          { type: 'OAUTH_AUTH_ERROR', error: 'Gagal mengambil profil akun GitHub.' },
+          'Gagal membaca profil akun GitHub.'
+        );
+      }
+
+      const rawUser = (await userRes.json()) as GitHubUser;
+      const user: GitHubUser = {
+        id: rawUser.id,
+        login: rawUser.login,
+        name: rawUser.name,
+        avatar_url: rawUser.avatar_url,
+        html_url: rawUser.html_url,
+      };
+
+      const sessionToken = crypto.randomBytes(32).toString('hex');
+      githubSessions.set(sessionToken, {
+        accessToken: tokenData.access_token,
+        user,
+        createdAt: Date.now(),
+      });
+
+      return sendPopupResult(
+        { type: 'OAUTH_AUTH_SUCCESS', sessionToken, user },
+        'Berhasil terhubung ke GitHub. Jendela ini akan tertutup otomatis...'
+      );
+    } catch {
+      return sendPopupResult(
+        { type: 'OAUTH_AUTH_ERROR', error: 'Terjadi kesalahan jaringan saat otorisasi GitHub.' },
+        'Terjadi kesalahan saat menghubungkan ke GitHub.'
+      );
+    }
+  };
+
+  app.get(['/auth/callback', '/auth/callback/'], handleGitHubCallback);
+
+  app.get('/api/github/me', (req, res) => {
+    const auth = getBearerSession(req);
+    if (!auth) {
+      return res.status(401).json({ error: 'Sesi GitHub tidak aktif atau kedaluwarsa.' });
+    }
+    return res.json({ user: auth.session.user });
+  });
+
+  app.post('/api/github/disconnect', (req, res) => {
+    const auth = getBearerSession(req);
+    if (auth) {
+      githubSessions.delete(auth.token);
+    }
+    return res.json({ ok: true });
+  });
+
+  app.get('/api/github/repos', async (req, res) => {
+    const auth = getBearerSession(req);
+    if (!auth) {
+      return res.status(401).json({ error: 'Silakan hubungkan akun GitHub terlebih dahulu.' });
+    }
+
+    try {
+      const ghRes = await fetch(
+        'https://api.github.com/user/repos?sort=updated&per_page=50&affiliation=owner,collaborator',
+        {
+          headers: {
+            Authorization: `Bearer ${auth.session.accessToken}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'SiNilai-Hadir-App',
+          },
+        }
+      );
+      if (!ghRes.ok) {
+        return res
+          .status(ghRes.status)
+          .json({ error: `Gagal memuat daftar repositori GitHub (HTTP ${ghRes.status}).` });
+      }
+      const list = (await ghRes.json()) as GitHubRepo[];
+      const repos: GitHubRepo[] = list.map((r) => ({
+        id: r.id,
+        name: r.name,
+        full_name: r.full_name,
+        private: Boolean(r.private),
+        default_branch: r.default_branch || 'main',
+        html_url: r.html_url,
+        updated_at: r.updated_at,
+        owner: { login: r.owner?.login || '' },
+      }));
+      return res.json({ repos });
+    } catch {
+      return res.status(502).json({ error: 'Gagal menghubungi API GitHub.' });
+    }
+  });
+
+  app.post('/api/github/repos', async (req, res) => {
+    const auth = getBearerSession(req);
+    if (!auth) {
+      return res.status(401).json({ error: 'Silakan hubungkan akun GitHub terlebih dahulu.' });
+    }
+
+    const { name, description, isPrivate } = req.body as {
+      name?: string;
+      description?: string;
+      isPrivate?: boolean;
+    };
+
+    const repoName = String(name ?? '').trim();
+    if (!isValidGitHubIdentifier(repoName)) {
+      return res.status(400).json({
+        error: 'Nama repositori hanya boleh berisi huruf, angka, titik, strip, atau garis bawah.',
+      });
+    }
+
+    try {
+      const ghRes = await fetch('https://api.github.com/user/repos', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${auth.session.accessToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'SiNilai-Hadir-App',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: repoName,
+          description:
+            String(description ?? '').trim() ||
+            'Arsip database nilai rapot & absensi SiNilai Hadir',
+          private: isPrivate !== false,
+          auto_init: true,
+        }),
+      });
+
+      const payload = (await ghRes.json()) as GitHubRepo & { message?: string };
+      if (!ghRes.ok) {
+        return res
+          .status(ghRes.status)
+          .json({ error: payload.message || 'Gagal membuat repositori baru di GitHub.' });
+      }
+
+      return res.json({
+        repo: {
+          id: payload.id,
+          name: payload.name,
+          full_name: payload.full_name,
+          private: Boolean(payload.private),
+          default_branch: payload.default_branch || 'main',
+          html_url: payload.html_url,
+          updated_at: payload.updated_at,
+          owner: { login: payload.owner?.login || auth.session.user.login },
+        },
+      });
+    } catch {
+      return res.status(502).json({ error: 'Gagal membuat repositori di GitHub.' });
+    }
+  });
+
+  app.post('/api/github/backup', async (req, res) => {
+    const auth = getBearerSession(req);
+    if (!auth) {
+      return res.status(401).json({ error: 'Silakan hubungkan akun GitHub terlebih dahulu.' });
+    }
+
+    const { owner, repo, branch, folderPath } = req.body as {
+      owner?: string;
+      repo?: string;
+      branch?: string;
+      folderPath?: string;
+    };
+
+    const safeOwner = String(owner ?? '').trim();
+    const safeRepo = String(repo ?? '').trim();
+    const safeBranch = String(branch ?? 'main').trim() || 'main';
+    const safeFolder = sanitizeGitHubFolder(String(folderPath ?? 'arsip-nilai'));
+
+    if (!isValidGitHubIdentifier(safeOwner) || !isValidGitHubIdentifier(safeRepo)) {
+      return res.status(400).json({ error: 'Nama pemilik atau repositori GitHub tidak valid.' });
+    }
+    if (!isValidBranchName(safeBranch)) {
+      return res.status(400).json({ error: 'Nama branch GitHub tidak valid.' });
+    }
+
+    try {
+      const db = ensureDb();
+      const students = mergeGradesWithAttendance(db);
+      const reports = students.map((s, idx) => computeStudentReport(s, db.formulaConfig, idx));
+
+      const jsonPayload = JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          exportedBy: auth.session.user.login,
+          databaseName: db.databaseName,
+          lastSyncedAt: db.lastSyncedAt,
+          formulaConfig: db.formulaConfig,
+          attendanceMaster: db.attendanceMaster,
+          gradeEntries: db.gradeEntries,
+        },
+        null,
+        2
+      );
+
+      const csvEscape = (v: string | number) => {
+        const str = String(v);
+        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const csvHeader = [
+        'No',
+        'NIS',
+        'NISN',
+        'NAMA',
+        'KELAS',
+        'JK',
+        'TOTAL KEHADIRAN',
+        'TP1 Praktek',
+        'TP1 Formatif',
+        'TP1 Rata2',
+        'TP2 Praktek',
+        'TP2 Formatif',
+        'TP2 Rata2',
+        'TP3 Praktek',
+        'TP3 Formatif',
+        'TP3 Rata2',
+        'TP4 Praktek',
+        'TP4 Formatif',
+        'TP4 Rata2',
+        'RATA2 TP',
+        'NILAI SAS',
+        'NILAI RAPOT',
+        'KETERCAPAIAN TP1',
+        'KETERCAPAIAN TP2',
+        'KETERCAPAIAN TP3',
+        'KETERCAPAIAN TP4',
+      ].join(',');
+
+      const csvLines = reports.map((r, idx) =>
+        [
+          idx + 1,
+          r.nis,
+          r.nisn,
+          r.nama,
+          r.kelas,
+          r.jenisKelamin,
+          `${r.totalKehadiran}/${db.formulaConfig.hariEfektif}`,
+          r.tp1PraktekHadir,
+          r.tp1FormatifHadir,
+          r.tp1,
+          r.tp2PraktekHadir,
+          r.tp2FormatifHadir,
+          r.tp2,
+          r.tp3PraktekHadir,
+          r.tp3FormatifHadir,
+          r.tp3,
+          r.tp4PraktekHadir,
+          r.tp4FormatifHadir,
+          r.tp4,
+          r.rataRataTp,
+          r.nilaiSas,
+          r.nilaiRapot,
+          r.ketercapaianTp.statuses[0],
+          r.ketercapaianTp.statuses[1],
+          r.ketercapaianTp.statuses[2],
+          r.ketercapaianTp.statuses[3],
+        ]
+          .map(csvEscape)
+          .join(',')
+      );
+      const csvPayload = [csvHeader, ...csvLines].join('\n');
+
+      const timestampLabel = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      const dbCommit = await upsertGitHubRepoFile({
+        accessToken: auth.session.accessToken,
+        owner: safeOwner,
+        repo: safeRepo,
+        branch: safeBranch,
+        filePath: `${safeFolder}/sinilai-database.json`,
+        content: jsonPayload,
+        message: `chore(sinilai): simpan backup database nilai & absensi (${timestampLabel})`,
+      });
+
+      const csvCommit = await upsertGitHubRepoFile({
+        accessToken: auth.session.accessToken,
+        owner: safeOwner,
+        repo: safeRepo,
+        branch: safeBranch,
+        filePath: `${safeFolder}/laporan-nilai-rapot.csv`,
+        content: csvPayload,
+        message: `docs(sinilai): perbarui laporan nilai rapot CSV (${timestampLabel})`,
+      });
+
+      return res.json({
+        message: `Berhasil menyimpan ${reports.length} data siswa & laporan ke ${safeOwner}/${safeRepo} (${safeBranch}).`,
+        branch: safeBranch,
+        files: [dbCommit, csvCommit],
+      });
+    } catch (err) {
+      return res.status(502).json({
+        error: err instanceof Error ? err.message : 'Gagal mengirim backup ke GitHub.',
+      });
+    }
+  });
+
+  app.post('/api/github/restore', async (req, res) => {
+    const auth = getBearerSession(req);
+    if (!auth) {
+      return res.status(401).json({ error: 'Silakan hubungkan akun GitHub terlebih dahulu.' });
+    }
+
+    const { owner, repo, branch, folderPath } = req.body as {
+      owner?: string;
+      repo?: string;
+      branch?: string;
+      folderPath?: string;
+    };
+
+    const safeOwner = String(owner ?? '').trim();
+    const safeRepo = String(repo ?? '').trim();
+    const safeBranch = String(branch ?? 'main').trim() || 'main';
+    const safeFolder = sanitizeGitHubFolder(String(folderPath ?? 'arsip-nilai'));
+
+    if (!isValidGitHubIdentifier(safeOwner) || !isValidGitHubIdentifier(safeRepo)) {
+      return res.status(400).json({ error: 'Nama pemilik atau repositori GitHub tidak valid.' });
+    }
+    if (!isValidBranchName(safeBranch)) {
+      return res.status(400).json({ error: 'Nama branch GitHub tidak valid.' });
+    }
+
+    const filePath = `${safeFolder}/sinilai-database.json`;
+    try {
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(safeOwner)}/${encodeURIComponent(safeRepo)}/contents/${encodeGitHubPath(filePath)}?ref=${encodeURIComponent(safeBranch)}`;
+      const ghRes = await fetch(apiUrl, {
+        headers: {
+          Authorization: `Bearer ${auth.session.accessToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'SiNilai-Hadir-App',
+        },
+      });
+
+      if (!ghRes.ok) {
+        return res.status(ghRes.status === 404 ? 404 : 502).json({
+          error:
+            ghRes.status === 404
+              ? `File ${filePath} belum ditemukan di ${safeOwner}/${safeRepo}.`
+              : `Gagal mengambil backup dari GitHub (HTTP ${ghRes.status}).`,
+        });
+      }
+
+      const fileData = (await ghRes.json()) as { content?: string; encoding?: string };
+      if (!fileData.content) {
+        return res.status(400).json({ error: 'Isi file backup GitHub kosong.' });
+      }
+
+      const decoded = Buffer.from(fileData.content, 'base64').toString('utf-8');
+      const parsed = JSON.parse(decoded) as Partial<SchoolDatabaseSchema>;
+
+      if (!Array.isArray(parsed.attendanceMaster) || !Array.isArray(parsed.gradeEntries)) {
+        return res.status(400).json({
+          error: 'Format JSON backup tidak valid (harus memuat attendanceMaster & gradeEntries).',
+        });
+      }
+
+      const currentDb = ensureDb();
+      const nextDb: SchoolDatabaseSchema = {
+        attendanceMaster: parsed.attendanceMaster,
+        gradeEntries: parsed.gradeEntries,
+        formulaConfig: parsed.formulaConfig || currentDb.formulaConfig,
+        lastSyncedAt: new Date().toISOString(),
+        databaseName: parsed.databaseName || currentDb.databaseName,
+      };
+      migrateLegacyGradeEntries(nextDb);
+      saveDb(nextDb);
+
+      return res.json({
+        message: `Data berhasil dipulihkan dari ${safeOwner}/${safeRepo}/${filePath} (${nextDb.gradeEntries.length} siswa).`,
+        ...buildStateResponse(nextDb),
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: err instanceof Error ? err.message : 'Gagal memulihkan database dari GitHub.',
+      });
+    }
   });
 
   const isProd = process.env.NODE_ENV === 'production';
