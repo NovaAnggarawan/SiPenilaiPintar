@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Database,
   FileSpreadsheet,
-  GitBranch,
   LayoutDashboard,
   Menu,
   RotateCcw,
@@ -13,7 +12,6 @@ import {
 import type { AttendanceMasterRecord } from '../server/seedData';
 import { AttendanceDbView } from './components/AttendanceDbView';
 import { FormulaConfigView } from './components/FormulaConfigView';
-import { GitHubIntegrationView } from './components/GitHubIntegrationView';
 import { GradeUploadView } from './components/GradeUploadView';
 import {
   LedgerDashboardView,
@@ -24,15 +22,15 @@ import type {
   AttendanceDbStatus,
   ComputedStudentReport,
   FormulaConfig,
-  GitHubUser,
   StudentRecord,
   UploadMatchDiagnostic,
 } from './types/grading';
+import { localFallbackApi } from './utils/clientFallbackDb';
 import type { ParsedGradeRow } from './utils/fileParsers';
 import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from './utils/formulaEngine';
 import { exportToExcel } from './utils/reportExporters';
 
-type WorkspaceTab = 'ledger' | 'upload' | 'formula' | 'attendance' | 'github';
+type WorkspaceTab = 'ledger' | 'upload' | 'formula' | 'attendance';
 
 interface ServerStatePayload {
   students: StudentRecord[];
@@ -46,7 +44,6 @@ const TAB_LABELS: Record<WorkspaceTab, string> = {
   upload: 'Upload & Konversi Nilai',
   formula: 'Formula Pembobotan',
   attendance: 'Database Absensi',
-  github: 'Integrasi GitHub',
 };
 
 export default function App() {
@@ -54,6 +51,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const useLocalFallbackRef = useRef(false);
 
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceMasterRecord[]>([]);
@@ -69,8 +67,6 @@ export default function App() {
 
   const [kelasFilter, setKelasFilter] = useState<string>('ALL');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-  const [githubSessionToken, setGithubSessionToken] = useState<string | null>(null);
-  const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
 
   const applyServerState = useCallback((data: ServerStatePayload) => {
     setStudents(data.students);
@@ -84,11 +80,16 @@ export default function App() {
     setErrorMsg('');
     try {
       const res = await fetch('/api/state');
-      if (!res.ok) throw new Error('Gagal memuat data dari server.');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        throw new Error('BACKEND_UNAVAILABLE');
+      }
       const data = (await res.json()) as ServerStatePayload;
+      useLocalFallbackRef.current = false;
       applyServerState(data);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan koneksi.');
+    } catch {
+      useLocalFallbackRef.current = true;
+      applyServerState(localFallbackApi.getState());
     } finally {
       setLoading(false);
     }
@@ -108,6 +109,10 @@ export default function App() {
   );
 
   async function handleSaveFormula(nextConfig: FormulaConfig) {
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.saveFormula(nextConfig));
+      return;
+    }
     const res = await fetch('/api/formula', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -122,6 +127,11 @@ export default function App() {
     rows: ParsedGradeRow[],
     mode: 'merge' | 'replace'
   ): Promise<UploadMatchDiagnostic> {
+    if (useLocalFallbackRef.current) {
+      const result = localFallbackApi.uploadGrades(rows, mode);
+      applyServerState(result.state);
+      return result.diagnostic;
+    }
     const res = await fetch('/api/grades/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -134,6 +144,10 @@ export default function App() {
   }
 
   async function handleAddManualStudent(payload: Record<string, unknown>) {
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.addManualStudent(payload));
+      return;
+    }
     const res = await fetch('/api/students', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -148,6 +162,10 @@ export default function App() {
     id: string,
     patch: StudentGradePatch
   ) {
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.updateStudentGrades(id, patch));
+      return;
+    }
     const res = await fetch(`/api/students/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -159,6 +177,10 @@ export default function App() {
   }
 
   async function handleDeleteStudent(id: string) {
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.deleteStudent(id));
+      return;
+    }
     const res = await fetch(`/api/students/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
@@ -167,8 +189,12 @@ export default function App() {
     applyServerState(data);
   }
 
-
   async function handleSyncInternal(): Promise<string> {
+    if (useLocalFallbackRef.current) {
+      const result = localFallbackApi.syncInternal();
+      applyServerState(result.state);
+      return result.message;
+    }
     const res = await fetch('/api/attendance/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -184,6 +210,36 @@ export default function App() {
     externalUrl: string,
     sourceLabel: string
   ): Promise<string> {
+    if (useLocalFallbackRef.current) {
+      const response = await fetch(externalUrl);
+      if (!response.ok) {
+        throw new Error(`Gagal mengambil data dari endpoint absensi (HTTP ${response.status}).`);
+      }
+      const payload = await response.json();
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.records)
+        ? payload.records
+        : null;
+      if (!list) {
+        throw new Error('Format JSON endpoint harus berupa array atau { records: [...] }.');
+      }
+      const mapped = list.map((item: Record<string, unknown>) => ({
+        nis: String(item.nis ?? item.NIS ?? '').trim(),
+        nisn: String(item.nisn ?? item.NISN ?? '').trim(),
+        nama: String(item.nama ?? item.NAMA ?? 'Siswa').trim(),
+        kelas: String(item.kelas ?? item.KELAS ?? 'X-A').trim(),
+        jenisKelamin: item.jenisKelamin ?? item.JENIS_KELAMIN ?? item.jk ?? 'L',
+        totalKehadiran: item.totalKehadiran ?? item.TOTAL_KEHADIRAN ?? item.hadir ?? 0,
+        sakit: item.sakit ?? item.S ?? 0,
+        izin: item.izin ?? item.I ?? 0,
+        alpa: item.alpa ?? item.A ?? 0,
+      }));
+      const imported = localFallbackApi.importAttendance(mapped, sourceLabel || 'API Eksternal');
+      applyServerState(imported.state);
+      return imported.message;
+    }
+
     const res = await fetch('/api/attendance/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -199,6 +255,11 @@ export default function App() {
     rows: Array<Record<string, unknown>>,
     sourceName: string
   ): Promise<string> {
+    if (useLocalFallbackRef.current) {
+      const result = localFallbackApi.importAttendance(rows, sourceName);
+      applyServerState(result.state);
+      return result.message;
+    }
     const res = await fetch('/api/attendance/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -214,6 +275,10 @@ export default function App() {
     nis: string,
     patch: Partial<AttendanceMasterRecord>
   ) {
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.updateAttendanceRow(nis, patch));
+      return;
+    }
     const res = await fetch(`/api/attendance/${encodeURIComponent(nis)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -225,6 +290,11 @@ export default function App() {
   }
 
   async function handleResetDemo() {
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.resetDemo());
+      setKelasFilter('ALL');
+      return;
+    }
     const res = await fetch('/api/reset-demo', { method: 'POST' });
     if (res.ok) {
       const data = (await res.json()) as ServerStatePayload;
@@ -242,7 +312,6 @@ export default function App() {
     { id: 'upload', label: 'Upload & Konversi Nilai', icon: Upload },
     { id: 'formula', label: 'Formula Pembobotan', icon: SlidersHorizontal },
     { id: 'attendance', label: 'Database Absensi', icon: Database },
-    { id: 'github', label: 'Integrasi GitHub', icon: GitBranch },
   ];
 
   const filteredForExport = useMemo(() => {
@@ -436,23 +505,6 @@ export default function App() {
                   onSyncExternalUrl={handleSyncExternalUrl}
                   onImportAttendance={handleImportAttendance}
                   onUpdateAttendanceRow={handleUpdateAttendanceRow}
-                />
-              )}
-
-              {activeTab === 'github' && (
-                <GitHubIntegrationView
-                  sessionToken={githubSessionToken}
-                  user={githubUser}
-                  onAuthSuccess={(token, user) => {
-                    setGithubSessionToken(token);
-                    setGithubUser(user);
-                  }}
-                  onDisconnected={() => {
-                    setGithubSessionToken(null);
-                    setGithubUser(null);
-                  }}
-                  onDatabaseRestored={fetchState}
-                  studentCount={students.length}
                 />
               )}
             </>
