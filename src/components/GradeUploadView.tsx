@@ -120,26 +120,25 @@ export function GradeUploadView({
     setSubmitting(true);
     setErrorMsg('');
     try {
-      const minVal = formulaConfig.nilaiMinimalKosongNol ?? 40;
-      const toScoreMin = (v: string) => {
-        if (v.trim() === '') return minVal;
+      const toScoreOrZero = (v: string) => {
+        if (v.trim() === '') return 0;
         const num = Number(v);
-        if (!Number.isFinite(num) || num <= 0) return minVal;
-        return Math.min(100, Math.max(minVal, Math.round(num)));
+        if (!Number.isFinite(num) || num <= 0) return 0;
+        return Math.min(100, Math.round(num));
       };
       await onAddManualStudent({
         ...manualForm,
         totalKehadiran: Number(manualForm.totalKehadiran) || 0,
         alpa: Number(manualForm.alpa) || 0,
-        tp1Praktek: toScoreMin(manualForm.tp1Praktek),
-        tp1Formatif: toScoreMin(manualForm.tp1Formatif),
-        tp2Praktek: toScoreMin(manualForm.tp2Praktek),
-        tp2Formatif: toScoreMin(manualForm.tp2Formatif),
-        tp3Praktek: toScoreMin(manualForm.tp3Praktek),
-        tp3Formatif: toScoreMin(manualForm.tp3Formatif),
-        tp4Praktek: toScoreMin(manualForm.tp4Praktek),
-        tp4Formatif: toScoreMin(manualForm.tp4Formatif),
-        nilaiSas: toScoreMin(manualForm.nilaiSas),
+        tp1Praktek: toScoreOrZero(manualForm.tp1Praktek),
+        tp1Formatif: toScoreOrZero(manualForm.tp1Formatif),
+        tp2Praktek: toScoreOrZero(manualForm.tp2Praktek),
+        tp2Formatif: toScoreOrZero(manualForm.tp2Formatif),
+        tp3Praktek: toScoreOrZero(manualForm.tp3Praktek),
+        tp3Formatif: toScoreOrZero(manualForm.tp3Formatif),
+        tp4Praktek: toScoreOrZero(manualForm.tp4Praktek),
+        tp4Formatif: toScoreOrZero(manualForm.tp4Formatif),
+        nilaiSas: toScoreOrZero(manualForm.nilaiSas),
       });
       setManualForm({
         ...manualForm,
@@ -477,11 +476,13 @@ export function GradeUploadView({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <table className="w-full text-xs border-separate border-spacing-0">
+              <thead className="bg-slate-50 text-slate-600 [&_th]:border-b [&_th]:border-slate-200">
                 <tr>
+                  <th className="sticky left-0 z-20 bg-slate-50 text-left font-medium px-4 py-2.5 min-w-[180px] border-r border-slate-300 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
+                    NAMA
+                  </th>
                   <th className="text-left font-medium px-4 py-2.5">NIS</th>
-                  <th className="text-left font-medium px-4 py-2.5">NAMA</th>
                   <th className="text-center font-medium px-3 py-2.5">KELAS</th>
                   <th className="text-left font-medium px-3 py-2.5">STATUS DB ABSENSI</th>
                   <th className="text-right font-medium px-3 py-2.5">HADIR</th>
@@ -495,7 +496,7 @@ export function GradeUploadView({
                   <th className="text-right font-medium px-4 py-2.5">EST. RAPOT</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 font-mono-num">
+              <tbody className="font-mono-num [&_td]:border-b [&_td]:border-slate-200">
                 {parsedRows.slice(0, 25).map((r, idx) => {
                   const att =
                     (r.nis ? attendanceByNis.get(r.nis) : undefined) ||
@@ -531,15 +532,15 @@ export function GradeUploadView({
                     idx
                   );
                   return (
-                    <tr key={`${r.nis}-${idx}`} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 text-slate-700">{r.nis || '-'}</td>
-                      <td className="px-4 py-2.5 font-sans font-medium text-slate-900">
+                    <tr key={`${r.nis}-${idx}`} className="group hover:bg-slate-50">
+                      <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-4 py-2.5 font-sans font-medium text-slate-900 min-w-[180px] whitespace-nowrap border-r border-slate-300 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
                         {att?.nama || r.nama}
                       </td>
-                      <td className="px-3 py-2.5 text-center text-slate-600">
+                      <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{r.nis || '-'}</td>
+                      <td className="px-3 py-2.5 text-center text-slate-600 whitespace-nowrap">
                         {att?.kelas || r.kelas}
                       </td>
-                      <td className="px-3 py-2.5 font-sans">
+                      <td className="px-3 py-2.5 font-sans whitespace-nowrap">
                         {att ? (
                           <span className="text-emerald-700 font-medium">
                             Terhubung Otomatis
@@ -548,7 +549,7 @@ export function GradeUploadView({
                           <span className="text-amber-700 font-medium">Siswa Baru</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-slate-700">
+                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
                         {totalHadir}/{formulaConfig.hariEfektif}
                       </td>
                       <td className="px-2.5 py-2.5 text-right text-slate-700">

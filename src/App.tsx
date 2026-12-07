@@ -4,6 +4,8 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   SlidersHorizontal,
   Upload,
@@ -48,6 +50,7 @@ const TAB_LABELS: Record<WorkspaceTab, string> = {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('ledger');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -324,15 +327,19 @@ export default function App() {
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/40 sm:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Left Workspace Sidebar */}
+      {/* Left Workspace Sidebar (Always unhidden on sm+ when sidebarOpen is true) */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed sm:sticky top-0 left-0 z-50 h-screen bg-white border-r border-slate-200 flex flex-col transition-all duration-200 ${
+          mobileMenuOpen ? 'translate-x-0 w-64' : '-translate-x-full sm:translate-x-0'
+        } ${
+          sidebarOpen
+            ? 'sm:w-56 md:w-64 shrink-0'
+            : 'sm:w-0 sm:overflow-hidden sm:border-r-0 sm:pointer-events-none sm:opacity-0'
         }`}
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200">
@@ -342,7 +349,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900"
+            className="sm:hidden p-1.5 text-slate-500 hover:text-slate-900"
             aria-label="Tutup menu"
           >
             <X className="w-5 h-5" />
@@ -389,7 +396,7 @@ export default function App() {
             className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Data Awal
+            Kosongkan Semua Data
           </button>
         </div>
       </aside>
@@ -402,10 +409,23 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg"
+              className="sm:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg"
               aria-label="Buka menu navigasi"
             >
               <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((v) => !v)}
+              className="hidden sm:inline-flex p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+              title={sidebarOpen ? 'Sembunyikan Sidebar' : 'Tampilkan Sidebar'}
+              aria-label={sidebarOpen ? 'Sembunyikan Sidebar' : 'Tampilkan Sidebar'}
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
               <span className="text-slate-500 hidden sm:inline whitespace-nowrap">

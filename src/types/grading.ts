@@ -42,7 +42,11 @@ export interface FormulaConfig {
   hariEfektif: number; // Total Pertemuan (default 120)
   bobotTP: number; // % Bobot Rata-rata Keseluruhan TP pada Nilai Rapot (default 60)
   bobotSAS: number; // % Bobot Nilai SAS pada Nilai Rapot (default 40)
-  nilaiMinimalKosongNol: number; // default 40 jika nilai kosong atau 0
+  nilaiMinimalKosongNol: number; // min nilai kosong/0 sesuai kehadiran (default 40)
+  nilaiMaksimalKosong: number; // max nilai kosong/0 sesuai kehadiran (default 70)
+  batasNilaiBawah: number; // nilai terisi di bawah angka ini dinaikkan (default 79)
+  maxNilaiDiBawahBatas: number; // target maksimal kenaikan untuk nilai < 79 (default 78)
+  maxNilaiPraktekFormatif: number; // nilai >= angka ini diturunkan maks sesuai kehadiran (default 92)
   minNilaiRapot: number; // batas minimal nilai rapot akhir (default 40)
   maxNilaiRapot: number; // batas maksimal nilai rapot akhir (default 100)
   maxNilaiKehadiran: number; // nilai maksimal kehadiran (default 90)

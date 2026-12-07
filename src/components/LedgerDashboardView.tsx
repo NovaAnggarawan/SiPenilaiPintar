@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   Edit3,
@@ -64,16 +64,21 @@ export function LedgerDashboardView({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editScores, setEditScores] = useState<StudentGradePatch>({
-    tp1Praktek: 40,
-    tp1Formatif: 40,
-    tp2Praktek: 40,
-    tp2Formatif: 40,
-    tp3Praktek: 40,
-    tp3Formatif: 40,
-    tp4Praktek: 40,
-    tp4Formatif: 40,
-    nilaiSas: 40,
+    tp1Praktek: 0,
+    tp1Formatif: 0,
+    tp2Praktek: 0,
+    tp2Formatif: 0,
+    tp3Praktek: 0,
+    tp3Formatif: 0,
+    tp4Praktek: 0,
+    tp4Formatif: 0,
+    nilaiSas: 0,
   });
+
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const bottomScrollRef = useRef<HTMLDivElement | null>(null);
+  const bottomSpacerRef = useRef<HTMLDivElement | null>(null);
+  const syncingScrollRef = useRef<'table' | 'bottom' | null>(null);
 
   const availableClasses = useMemo(() => {
     const set = new Set(reports.map((r) => r.kelas));
@@ -173,9 +178,43 @@ export function LedgerDashboardView({
     });
   }
 
+  useEffect(() => {
+    const tableEl = tableScrollRef.current;
+    const spacerEl = bottomSpacerRef.current;
+    if (!tableEl || !spacerEl) return;
+    const syncWidth = () => {
+      spacerEl.style.width = `${tableEl.scrollWidth}px`;
+    };
+    syncWidth();
+    const ro = new ResizeObserver(syncWidth);
+    ro.observe(tableEl);
+    return () => ro.disconnect();
+  }, [filteredReports.length, tpDisplayMode]);
+
+  function handleTableScroll() {
+    if (syncingScrollRef.current === 'bottom') return;
+    syncingScrollRef.current = 'table';
+    if (bottomScrollRef.current && tableScrollRef.current) {
+      bottomScrollRef.current.scrollLeft = tableScrollRef.current.scrollLeft;
+    }
+    requestAnimationFrame(() => {
+      syncingScrollRef.current = null;
+    });
+  }
+
+  function handleBottomScroll() {
+    if (syncingScrollRef.current === 'table') return;
+    syncingScrollRef.current = 'bottom';
+    if (tableScrollRef.current && bottomScrollRef.current) {
+      tableScrollRef.current.scrollLeft = bottomScrollRef.current.scrollLeft;
+    }
+    requestAnimationFrame(() => {
+      syncingScrollRef.current = null;
+    });
+  }
+
   async function saveInlineEdit(id: string) {
-    const minVal = formulaConfig.nilaiMinimalKosongNol ?? 40;
-    const clean = (v: number) => (!Number.isFinite(v) || v <= 0 ? minVal : Math.min(100, Math.round(v)));
+    const clean = (v: number) => (!Number.isFinite(v) || v <= 0 ? 0 : Math.min(100, Math.round(v)));
     await onUpdateStudentGrades(id, {
       tp1Praktek: clean(editScores.tp1Praktek),
       tp1Formatif: clean(editScores.tp1Formatif),
@@ -312,7 +351,7 @@ export function LedgerDashboardView({
             {formulaConfig.bobotTP}% Rata2 TP · {formulaConfig.bobotSAS}% SAS
           </p>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong/0 = {formulaConfig.nilaiMinimalKosongNol} ·{' '}
+            Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→{formulaConfig.maxNilaiPraktekFormatif}{' '}
             <button
               type="button"
               onClick={() => onNavigateTab('formula')}
@@ -406,8 +445,8 @@ export function LedgerDashboardView({
       )}
 
       {/* Filter Toolbar & Tabel Leger Nilai */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-lg">
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 rounded-t-lg">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -479,11 +518,11 @@ export function LedgerDashboardView({
           <span>
             {tpDisplayMode === 'uploaded' ? (
               <>
-                Kolom TP menampilkan <span className="font-semibold text-slate-800">nilai upload asli</span> tanpa diubah. Kolom <span className="font-semibold text-slate-800">TP × Hadir</span> memadukan {formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + {formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli.
+                Kolom TP menampilkan <span className="font-semibold text-slate-800">nilai upload asli</span> tanpa diubah. Kosong ({formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong}), &lt;{formulaConfig.batasNilaiBawah} naik maks {formulaConfig.maxNilaiDiBawahBatas}, ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif} sesuai hadir.
               </>
             ) : (
               <>
-                Kolom TP menampilkan hasil rumus <span className="font-semibold text-slate-800">{formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + {formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli</span> (Praktek, Formatif, Rata2 bulat).
+                Kolom TP menampilkan hasil penyesuaian kehadiran (<span className="font-semibold text-slate-800">Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah} maks {formulaConfig.maxNilaiDiBawahBatas} · 79–91: {formulaConfig.bobotKehadiranKomponen}%+{formulaConfig.bobotNilaiAsliKomponen}% · ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif}</span>).
               </>
             )}
           </span>
@@ -508,18 +547,22 @@ export function LedgerDashboardView({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Hasil ({formulaConfig.bobotKehadiranKomponen}%+{formulaConfig.bobotNilaiAsliKomponen}%)
+              Hasil Penyesuaian
             </button>
           </div>
         </div>
 
         {filteredReports.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
+          <div className="p-12 text-center space-y-3 rounded-b-lg">
             <p className="text-sm font-medium text-slate-800">
-              Tidak ada data siswa yang cocok dengan filter saat ini.
+              {reports.length === 0
+                ? 'Belum ada data nilai siswa.'
+                : 'Tidak ada data siswa yang cocok dengan filter saat ini.'}
             </p>
             <p className="text-xs text-slate-500">
-              Coba ubah filter pencarian atau unggah file nilai siswa baru.
+              {reports.length === 0
+                ? 'Silakan unggah file nilai Excel/CSV atau input siswa secara manual untuk memulai.'
+                : 'Coba ubah filter pencarian atau unggah file nilai siswa baru.'}
             </p>
             <button
               type="button"
@@ -530,55 +573,60 @@ export function LedgerDashboardView({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[11px] border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700">
-                <tr>
+          <>
+            <div
+              ref={tableScrollRef}
+              onScroll={handleTableScroll}
+              className="overflow-auto max-h-[68vh] relative"
+            >
+              <table className="w-full text-[11px] border-separate border-spacing-0">
+              <thead className="sticky top-0 z-20 bg-slate-50 text-slate-700 [&_th]:border-b [&_th]:border-slate-200">
+                <tr className="bg-slate-50">
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-center font-semibold border-r border-slate-200 w-9"
+                    className="sticky left-0 z-30 bg-slate-50 px-2 py-2 text-center font-semibold border-r border-slate-200 w-[44px] min-w-[44px] max-w-[44px]"
                   >
                     No
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-left font-semibold border-r border-slate-200 whitespace-nowrap"
-                  >
-                    NIS
-                  </th>
-                  <th
-                    rowSpan={3}
-                    className="px-2.5 py-2 text-left font-semibold border-r border-slate-200 whitespace-nowrap"
-                  >
-                    NISN
-                  </th>
-                  <th
-                    rowSpan={3}
-                    className="px-3 py-2 text-left font-semibold border-r border-slate-200 min-w-[165px]"
+                    className="sticky left-[44px] z-30 bg-slate-50 px-3 py-2 text-left font-semibold border-r border-slate-300 min-w-[185px] shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]"
                   >
                     NAMA
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2 py-2 text-center font-semibold border-r border-slate-200"
+                    className="bg-slate-50 px-2.5 py-2 text-left font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
+                    NIS
+                  </th>
+                  <th
+                    rowSpan={3}
+                    className="bg-slate-50 px-2.5 py-2 text-left font-semibold border-r border-slate-200 whitespace-nowrap"
+                  >
+                    NISN
+                  </th>
+                  <th
+                    rowSpan={3}
+                    className="bg-slate-50 px-2 py-2 text-center font-semibold border-r border-slate-200"
                   >
                     KELAS
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2 py-2 text-center font-semibold border-r border-slate-200"
+                    className="bg-slate-50 px-2 py-2 text-center font-semibold border-r border-slate-200"
                   >
                     JK
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
+                    className="bg-slate-50 px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
                   >
                     TOTAL KEHADIRAN
                   </th>
                   <th
                     colSpan={12}
-                    className="px-2 py-1.5 text-center font-semibold border-b border-r border-slate-200 bg-slate-100/80"
+                    className="px-2 py-1.5 text-center font-semibold border-r border-slate-200 bg-slate-100"
                   >
                     {tpDisplayMode === 'uploaded'
                       ? 'NILAI PER TP 1-4 (NILAI UPLOAD ASLI, RATA2 BULAT)'
@@ -586,44 +634,44 @@ export function LedgerDashboardView({
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
+                    className="bg-slate-50 px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
                   >
                     RATA2 TP
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap bg-slate-100/70"
+                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap bg-slate-100"
                     title={`Rata-rata TP hasil ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
                   >
                     TP × HADIR
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
+                    className="bg-slate-50 px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
                   >
                     NILAI SAS
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 bg-teal-50/70 text-teal-900 whitespace-nowrap"
+                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 bg-teal-50 text-teal-900 whitespace-nowrap"
                   >
                     NILAI RAPOT
                   </th>
                   <th
                     colSpan={4}
-                    className="px-2 py-1.5 text-center font-semibold border-b border-r border-slate-200 bg-slate-100/80 whitespace-nowrap"
+                    className="px-2 py-1.5 text-center font-semibold border-r border-slate-200 bg-slate-100 whitespace-nowrap"
                     title="Dihitung dari (Rata2 TP + Nilai SAS) / 2"
                   >
                     KETERCAPAIAN TP ((TP+SAS)/2)
                   </th>
                   <th
                     rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold whitespace-nowrap"
+                    className="bg-slate-50 px-2.5 py-2 text-right font-semibold whitespace-nowrap"
                   >
                     AKSI
                   </th>
                 </tr>
-                <tr className="bg-slate-100/60">
+                <tr className="bg-slate-100">
                   <th
                     colSpan={3}
                     className="px-2 py-1 text-center font-semibold border-b border-r border-slate-200"
@@ -699,7 +747,7 @@ export function LedgerDashboardView({
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="[&_td]:border-b [&_td]:border-slate-200">
                 {filteredReports.map((r, idx) => {
                   const isEditing = editingId === r.id;
 
@@ -757,18 +805,12 @@ export function LedgerDashboardView({
                   return (
                     <tr
                       key={r.id}
-                      className="hover:bg-slate-50/90 transition-colors"
+                      className="group hover:bg-slate-50 transition-colors"
                     >
-                      <td className="px-2.5 py-2 text-center font-mono-num text-slate-500 border-r border-slate-100">
+                      <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-2 py-2 text-center font-mono-num text-slate-500 border-r border-slate-200 w-[44px] min-w-[44px] max-w-[44px]">
                         {idx + 1}
                       </td>
-                      <td className="px-2.5 py-2 font-mono-num text-slate-700 border-r border-slate-100 whitespace-nowrap">
-                        {r.nis}
-                      </td>
-                      <td className="px-2.5 py-2 font-mono-num text-slate-500 border-r border-slate-100 whitespace-nowrap">
-                        {r.nisn}
-                      </td>
-                      <td className="px-3 py-2 font-medium text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                      <td className="sticky left-[44px] z-10 bg-white group-hover:bg-slate-50 px-3 py-2 font-medium text-slate-900 border-r border-slate-300 min-w-[185px] whitespace-nowrap shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
                         <button
                           type="button"
                           onClick={() => onSelectStudent(r)}
@@ -776,6 +818,12 @@ export function LedgerDashboardView({
                         >
                           {r.nama}
                         </button>
+                      </td>
+                      <td className="px-2.5 py-2 font-mono-num text-slate-700 border-r border-slate-100 whitespace-nowrap">
+                        {r.nis}
+                      </td>
+                      <td className="px-2.5 py-2 font-mono-num text-slate-500 border-r border-slate-100 whitespace-nowrap">
+                        {r.nisn}
                       </td>
                       <td className="px-2 py-2 text-center text-slate-700 border-r border-slate-100 whitespace-nowrap">
                         {r.kelas}
@@ -823,7 +871,7 @@ export function LedgerDashboardView({
                           <Fragment key={`${r.id}-tp-${tp.num}`}>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload: ${tp.pRaw} · Setelah (${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli): ${tp.pHadir}`}
+                              title={`Upload: ${tp.pRaw <= 0 ? 'Kosong' : tp.pRaw} · Setelah penyesuaian kehadiran: ${tp.pHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -840,14 +888,18 @@ export function LedgerDashboardView({
                                   className="w-11 px-1 py-0.5 text-right border border-teal-600 rounded"
                                 />
                               ) : tpDisplayMode === 'uploaded' ? (
-                                tp.pRaw
+                                tp.pRaw <= 0 ? (
+                                  <span className="text-slate-400">-</span>
+                                ) : (
+                                  tp.pRaw
+                                )
                               ) : (
                                 tp.pHadir
                               )}
                             </td>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload: ${tp.fRaw} · Setelah (${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli): ${tp.fHadir}`}
+                              title={`Upload: ${tp.fRaw <= 0 ? 'Kosong' : tp.fRaw} · Setelah penyesuaian kehadiran: ${tp.fHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -864,7 +916,11 @@ export function LedgerDashboardView({
                                   className="w-11 px-1 py-0.5 text-right border border-teal-600 rounded"
                                 />
                               ) : tpDisplayMode === 'uploaded' ? (
-                                tp.fRaw
+                                tp.fRaw <= 0 ? (
+                                  <span className="text-slate-400">-</span>
+                                ) : (
+                                  tp.fRaw
+                                )
                               ) : (
                                 tp.fHadir
                               )}
@@ -1004,7 +1060,17 @@ export function LedgerDashboardView({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+            {/* Penggulir horizontal beku di bawah agar tidak tenggelam saat scroll */}
+            <div
+              ref={bottomScrollRef}
+              onScroll={handleBottomScroll}
+              className="sticky bottom-0 z-30 overflow-x-auto bg-slate-50 border-t border-slate-200 rounded-b-lg"
+              aria-label="Penggulir horizontal tabel nilai"
+            >
+              <div ref={bottomSpacerRef} className="h-3" />
+            </div>
+          </>
         )}
       </div>
     </div>

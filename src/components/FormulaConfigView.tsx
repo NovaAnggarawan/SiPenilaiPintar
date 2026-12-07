@@ -173,7 +173,7 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
             1) Nilai Kehadiran = (((H × {normalizedDraft.bobotHadir}) + (S × {normalizedDraft.bobotSakit}) + (I × {normalizedDraft.bobotIzin}) + (A × {normalizedDraft.bobotAlpa})) ÷ {normalizedDraft.hariEfektif} Pertemuan) × {normalizedDraft.maxNilaiKehadiran}
           </p>
           <p>
-            2) Praktek &amp; Formatif = (Nilai Kehadiran × {normalizedDraft.bobotKehadiranKomponen}%) + (Nilai Asli [kosong/0 = {normalizedDraft.nilaiMinimalKosongNol}] × {normalizedDraft.bobotNilaiAsliKomponen}%) → Rata2 TP (Bulat)
+            2) Penyesuaian Praktek &amp; Formatif: Kosong → {normalizedDraft.nilaiMinimalKosongNol}–{normalizedDraft.nilaiMaksimalKosong} · &lt;{normalizedDraft.batasNilaiBawah} → dinaikkan maks {normalizedDraft.maxNilaiDiBawahBatas} · 79–91 → ({normalizedDraft.bobotKehadiranKomponen}% Hadir + {normalizedDraft.bobotNilaiAsliKomponen}% Asli) · ≥{normalizedDraft.maxNilaiPraktekFormatif} → maks {normalizedDraft.maxNilaiPraktekFormatif}
           </p>
           <p>
             3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (Bulat)
@@ -406,20 +406,20 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
             </div>
           </div>
 
-          {/* Baris 4: Nilai Kosong/0 + Batas Minimal & Maksimal Rapot */}
+          {/* Baris 4: Rentang Penyesuaian Praktek & Formatif + Batas Minimal & Maksimal Rapot */}
           <div className="pt-3 border-t border-slate-200 space-y-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                Batas Minimal &amp; Maksimal Nilai Rapot + Nilai Kosong/0
+                Penyesuaian Rentang Praktek &amp; Formatif + Batas Rapot
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Nilai upload yang sudah ada tetap dipertahankan; pengaturan ini hanya mengisi sel kosong/0 dan membatasi rentang Nilai Rapot akhir.
+                Nilai kosong disesuaikan ke rentang min–maks sesuai kehadiran, nilai terisi di bawah batas dinaikkan, dan nilai tinggi diturunkan ke batas maksimal sesuai kehadiran.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Nilai Pengganti Kosong / 0
+                  Kosong Min
                 </label>
                 <input
                   type="number"
@@ -436,6 +436,65 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
                   className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Kosong Maks
+                </label>
+                <input
+                  type="number"
+                  min={40}
+                  max={90}
+                  value={draft.nilaiMaksimalKosong}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      nilaiMaksimalKosong: Math.round(Number(e.target.value) || 0),
+                    })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Nilai &lt; {draft.batasNilaiBawah} → Maks
+                </label>
+                <input
+                  type="number"
+                  min={40}
+                  max={95}
+                  value={draft.maxNilaiDiBawahBatas}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      maxNilaiDiBawahBatas: Math.round(Number(e.target.value) || 0),
+                    })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Batas Maks ≥ {draft.maxNilaiPraktekFormatif}
+                </label>
+                <input
+                  type="number"
+                  min={79}
+                  max={100}
+                  value={draft.maxNilaiPraktekFormatif}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      maxNilaiPraktekFormatif: Math.round(Number(e.target.value) || 0),
+                    })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                   Nilai Rapot Minimal

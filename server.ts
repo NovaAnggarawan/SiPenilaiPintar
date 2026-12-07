@@ -196,12 +196,12 @@ async function upsertGitHubRepoFile(params: {
   };
 }
 
-function normalizeScore(val: unknown, minVal = 40): number {
-  if (val === null || val === undefined) return minVal;
+function normalizeScore(val: unknown): number {
+  if (val === null || val === undefined) return 0;
   const trimmed = String(val).trim();
-  if (trimmed === '' || trimmed === '-') return minVal;
+  if (trimmed === '' || trimmed === '-') return 0;
   const num = Number(trimmed);
-  if (!Number.isFinite(num) || num <= 0) return minVal;
+  if (!Number.isFinite(num) || num <= 0) return 0;
   return Math.min(100, Math.round(num));
 }
 
@@ -215,6 +215,10 @@ function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
     db.formulaConfig.bobotNilaiAsliKomponen === undefined ||
     db.formulaConfig.bobotHadir === undefined ||
     db.formulaConfig.nilaiMinimalKosongNol === undefined ||
+    db.formulaConfig.nilaiMaksimalKosong === undefined ||
+    db.formulaConfig.batasNilaiBawah === undefined ||
+    db.formulaConfig.maxNilaiDiBawahBatas === undefined ||
+    db.formulaConfig.maxNilaiPraktekFormatif === undefined ||
     db.formulaConfig.minNilaiRapot === undefined ||
     db.formulaConfig.maxNilaiRapot === undefined
   ) {
@@ -222,8 +226,6 @@ function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
     db.formulaConfig = normalizeFormulaConfig(prev, DEFAULT_FORMULA_CONFIG);
     migrated = true;
   }
-
-  const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
 
   db.gradeEntries = db.gradeEntries.map((entry) => {
     const raw = entry as GradeEntryRecord & {
@@ -239,15 +241,15 @@ function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
       nama: raw.nama,
       kelas: raw.kelas,
       jenisKelamin: raw.jenisKelamin,
-      tp1Praktek: normalizeScore(raw.tp1Praktek ?? raw.tp1, minVal),
-      tp1Formatif: normalizeScore(raw.tp1Formatif ?? raw.tp1, minVal),
-      tp2Praktek: normalizeScore(raw.tp2Praktek ?? raw.tp2, minVal),
-      tp2Formatif: normalizeScore(raw.tp2Formatif ?? raw.tp2, minVal),
-      tp3Praktek: normalizeScore(raw.tp3Praktek ?? raw.tp3, minVal),
-      tp3Formatif: normalizeScore(raw.tp3Formatif ?? raw.tp3, minVal),
-      tp4Praktek: normalizeScore(raw.tp4Praktek ?? raw.tp4, minVal),
-      tp4Formatif: normalizeScore(raw.tp4Formatif ?? raw.tp4, minVal),
-      nilaiSas: normalizeScore(raw.nilaiSas, minVal),
+      tp1Praktek: normalizeScore(raw.tp1Praktek ?? raw.tp1),
+      tp1Formatif: normalizeScore(raw.tp1Formatif ?? raw.tp1),
+      tp2Praktek: normalizeScore(raw.tp2Praktek ?? raw.tp2),
+      tp2Formatif: normalizeScore(raw.tp2Formatif ?? raw.tp2),
+      tp3Praktek: normalizeScore(raw.tp3Praktek ?? raw.tp3),
+      tp3Formatif: normalizeScore(raw.tp3Formatif ?? raw.tp3),
+      tp4Praktek: normalizeScore(raw.tp4Praktek ?? raw.tp4),
+      tp4Formatif: normalizeScore(raw.tp4Formatif ?? raw.tp4),
+      nilaiSas: normalizeScore(raw.nilaiSas),
       uploadedAt: raw.uploadedAt,
     };
 
@@ -603,7 +605,6 @@ async function startServer() {
         (g) => (nis && g.nis === nis) || (nisn && g.nisn === nisn)
       );
 
-      const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
       const entry: GradeEntryRecord = {
         id: existingIdx >= 0 ? db.gradeEntries[existingIdx].id : `std-${Date.now()}-${i}`,
         nis: nis || matchedAtt?.nis || `UPL-${i + 1}`,
@@ -613,15 +614,15 @@ async function startServer() {
         jenisKelamin: r.jenisKelamin
           ? normalizeGender(r.jenisKelamin)
           : matchedAtt?.jenisKelamin || 'L',
-        tp1Praktek: normalizeScore(r.tp1Praktek ?? r.tp1, minVal),
-        tp1Formatif: normalizeScore(r.tp1Formatif ?? r.tp1, minVal),
-        tp2Praktek: normalizeScore(r.tp2Praktek ?? r.tp2, minVal),
-        tp2Formatif: normalizeScore(r.tp2Formatif ?? r.tp2, minVal),
-        tp3Praktek: normalizeScore(r.tp3Praktek ?? r.tp3, minVal),
-        tp3Formatif: normalizeScore(r.tp3Formatif ?? r.tp3, minVal),
-        tp4Praktek: normalizeScore(r.tp4Praktek ?? r.tp4, minVal),
-        tp4Formatif: normalizeScore(r.tp4Formatif ?? r.tp4, minVal),
-        nilaiSas: normalizeScore(r.nilaiSas, minVal),
+        tp1Praktek: normalizeScore(r.tp1Praktek ?? r.tp1),
+        tp1Formatif: normalizeScore(r.tp1Formatif ?? r.tp1),
+        tp2Praktek: normalizeScore(r.tp2Praktek ?? r.tp2),
+        tp2Formatif: normalizeScore(r.tp2Formatif ?? r.tp2),
+        tp3Praktek: normalizeScore(r.tp3Praktek ?? r.tp3),
+        tp3Formatif: normalizeScore(r.tp3Formatif ?? r.tp3),
+        tp4Praktek: normalizeScore(r.tp4Praktek ?? r.tp4),
+        tp4Formatif: normalizeScore(r.tp4Formatif ?? r.tp4),
+        nilaiSas: normalizeScore(r.nilaiSas),
         uploadedAt: now,
       };
 
@@ -659,7 +660,6 @@ async function startServer() {
       GradeEntryRecord & { totalKehadiran?: number; alpa?: number; sakit?: number; izin?: number }
     >;
     const current = db.gradeEntries[idx];
-    const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
 
     db.gradeEntries[idx] = {
       ...current,
@@ -672,22 +672,22 @@ async function startServer() {
           ? normalizeGender(body.jenisKelamin)
           : current.jenisKelamin,
       tp1Praktek:
-        body.tp1Praktek !== undefined ? normalizeScore(body.tp1Praktek, minVal) : current.tp1Praktek,
+        body.tp1Praktek !== undefined ? normalizeScore(body.tp1Praktek) : current.tp1Praktek,
       tp1Formatif:
-        body.tp1Formatif !== undefined ? normalizeScore(body.tp1Formatif, minVal) : current.tp1Formatif,
+        body.tp1Formatif !== undefined ? normalizeScore(body.tp1Formatif) : current.tp1Formatif,
       tp2Praktek:
-        body.tp2Praktek !== undefined ? normalizeScore(body.tp2Praktek, minVal) : current.tp2Praktek,
+        body.tp2Praktek !== undefined ? normalizeScore(body.tp2Praktek) : current.tp2Praktek,
       tp2Formatif:
-        body.tp2Formatif !== undefined ? normalizeScore(body.tp2Formatif, minVal) : current.tp2Formatif,
+        body.tp2Formatif !== undefined ? normalizeScore(body.tp2Formatif) : current.tp2Formatif,
       tp3Praktek:
-        body.tp3Praktek !== undefined ? normalizeScore(body.tp3Praktek, minVal) : current.tp3Praktek,
+        body.tp3Praktek !== undefined ? normalizeScore(body.tp3Praktek) : current.tp3Praktek,
       tp3Formatif:
-        body.tp3Formatif !== undefined ? normalizeScore(body.tp3Formatif, minVal) : current.tp3Formatif,
+        body.tp3Formatif !== undefined ? normalizeScore(body.tp3Formatif) : current.tp3Formatif,
       tp4Praktek:
-        body.tp4Praktek !== undefined ? normalizeScore(body.tp4Praktek, minVal) : current.tp4Praktek,
+        body.tp4Praktek !== undefined ? normalizeScore(body.tp4Praktek) : current.tp4Praktek,
       tp4Formatif:
-        body.tp4Formatif !== undefined ? normalizeScore(body.tp4Formatif, minVal) : current.tp4Formatif,
-      nilaiSas: body.nilaiSas !== undefined ? normalizeScore(body.nilaiSas, minVal) : current.nilaiSas,
+        body.tp4Formatif !== undefined ? normalizeScore(body.tp4Formatif) : current.tp4Formatif,
+      nilaiSas: body.nilaiSas !== undefined ? normalizeScore(body.nilaiSas) : current.nilaiSas,
     };
 
     if (
@@ -767,7 +767,6 @@ async function startServer() {
       db.attendanceMaster.push(attRecord);
     }
 
-    const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
     db.gradeEntries.push({
       id: `std-${Date.now()}`,
       nis,
@@ -775,15 +774,15 @@ async function startServer() {
       nama,
       kelas,
       jenisKelamin,
-      tp1Praktek: normalizeScore(body.tp1Praktek ?? body.tp1, minVal),
-      tp1Formatif: normalizeScore(body.tp1Formatif ?? body.tp1, minVal),
-      tp2Praktek: normalizeScore(body.tp2Praktek ?? body.tp2, minVal),
-      tp2Formatif: normalizeScore(body.tp2Formatif ?? body.tp2, minVal),
-      tp3Praktek: normalizeScore(body.tp3Praktek ?? body.tp3, minVal),
-      tp3Formatif: normalizeScore(body.tp3Formatif ?? body.tp3, minVal),
-      tp4Praktek: normalizeScore(body.tp4Praktek ?? body.tp4, minVal),
-      tp4Formatif: normalizeScore(body.tp4Formatif ?? body.tp4, minVal),
-      nilaiSas: normalizeScore(body.nilaiSas, minVal),
+      tp1Praktek: normalizeScore(body.tp1Praktek ?? body.tp1),
+      tp1Formatif: normalizeScore(body.tp1Formatif ?? body.tp1),
+      tp2Praktek: normalizeScore(body.tp2Praktek ?? body.tp2),
+      tp2Formatif: normalizeScore(body.tp2Formatif ?? body.tp2),
+      tp3Praktek: normalizeScore(body.tp3Praktek ?? body.tp3),
+      tp3Formatif: normalizeScore(body.tp3Formatif ?? body.tp3),
+      tp4Praktek: normalizeScore(body.tp4Praktek ?? body.tp4),
+      tp4Formatif: normalizeScore(body.tp4Formatif ?? body.tp4),
+      nilaiSas: normalizeScore(body.nilaiSas),
       uploadedAt: now,
     });
 
@@ -810,19 +809,18 @@ async function startServer() {
 
   app.post('/api/grades/fill-missing', (_req, res) => {
     const db = ensureDb();
-    const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
 
     db.gradeEntries = db.gradeEntries.map((entry) => ({
       ...entry,
-      tp1Praktek: normalizeScore(entry.tp1Praktek, minVal),
-      tp1Formatif: normalizeScore(entry.tp1Formatif, minVal),
-      tp2Praktek: normalizeScore(entry.tp2Praktek, minVal),
-      tp2Formatif: normalizeScore(entry.tp2Formatif, minVal),
-      tp3Praktek: normalizeScore(entry.tp3Praktek, minVal),
-      tp3Formatif: normalizeScore(entry.tp3Formatif, minVal),
-      tp4Praktek: normalizeScore(entry.tp4Praktek, minVal),
-      tp4Formatif: normalizeScore(entry.tp4Formatif, minVal),
-      nilaiSas: normalizeScore(entry.nilaiSas, minVal),
+      tp1Praktek: normalizeScore(entry.tp1Praktek),
+      tp1Formatif: normalizeScore(entry.tp1Formatif),
+      tp2Praktek: normalizeScore(entry.tp2Praktek),
+      tp2Formatif: normalizeScore(entry.tp2Formatif),
+      tp3Praktek: normalizeScore(entry.tp3Praktek),
+      tp3Formatif: normalizeScore(entry.tp3Formatif),
+      tp4Praktek: normalizeScore(entry.tp4Praktek),
+      tp4Formatif: normalizeScore(entry.tp4Formatif),
+      nilaiSas: normalizeScore(entry.nilaiSas),
     }));
 
     saveDb(db);

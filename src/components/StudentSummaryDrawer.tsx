@@ -189,7 +189,7 @@ export function StudentSummaryDrawer({
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900">
-                Rincian TP 1–4 ({config.bobotKehadiranKomponen}% Hadir + {config.bobotNilaiAsliKomponen}% Asli)
+                Rincian TP 1–4 (Penyesuaian Kehadiran &amp; Rentang Nilai)
               </h3>
               <span className="text-xs font-mono-num text-slate-600">
                 Rata2 Upload: {student.rataRataTpRaw} · TP Akhir: {student.rataRataTp} · SAS: {student.nilaiSas}
@@ -216,10 +216,10 @@ export function StudentSummaryDrawer({
                         {tp.label}
                       </td>
                       <td className="px-2 py-2.5 text-right text-slate-500">
-                        {tp.praktek}
+                        {tp.praktek <= 0 ? 'Kosong' : tp.praktek}
                       </td>
                       <td className="px-2 py-2.5 text-right text-slate-500">
-                        {tp.formatif}
+                        {tp.formatif <= 0 ? 'Kosong' : tp.formatif}
                       </td>
                       <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
                         {tp.praktekHadir}

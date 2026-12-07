@@ -49,18 +49,18 @@ function findValue(row: Record<string, unknown>, candidates: string[]): unknown 
   return undefined;
 }
 
-function toScoreMin40(val: unknown, minVal = 40): number {
-  if (val === null || val === undefined) return minVal;
+function toScoreOrZero(val: unknown): number {
+  if (val === null || val === undefined) return 0;
   if (typeof val === 'number') {
-    if (!Number.isFinite(val) || val <= 0) return minVal;
+    if (!Number.isFinite(val) || val <= 0) return 0;
     return Math.min(100, Math.round(val));
   }
   const trimmed = String(val).trim();
-  if (trimmed === '' || trimmed === '-') return minVal;
+  if (trimmed === '' || trimmed === '-') return 0;
   const cleaned = trimmed.replace(',', '.').replace(/[^\d.-]/g, '');
-  if (!cleaned) return minVal;
+  if (!cleaned) return 0;
   const parsed = Number(cleaned);
-  if (!Number.isFinite(parsed) || parsed <= 0) return minVal;
+  if (!Number.isFinite(parsed) || parsed <= 0) return 0;
   return Math.min(100, Math.round(parsed));
 }
 
@@ -81,8 +81,7 @@ function parseGender(val: unknown): JenisKelamin | undefined {
 
 function readTpPair(
   row: Record<string, unknown>,
-  idx: 1 | 2 | 3 | 4,
-  minVal = 40
+  idx: 1 | 2 | 3 | 4
 ): {
   praktek: number;
   formatif: number;
@@ -94,7 +93,7 @@ function readTpPair(
     `ratatp${idx}`,
     `uh${idx}`,
   ]);
-  const fallbackNum = toScoreMin40(fallbackTp, minVal);
+  const fallbackNum = toScoreOrZero(fallbackTp);
 
   const praktekRaw = findValue(row, [
     `tp${idx}praktek`,
@@ -116,14 +115,14 @@ function readTpPair(
   ]);
 
   return {
-    praktek: praktekRaw !== undefined ? toScoreMin40(praktekRaw, minVal) : fallbackNum,
-    formatif: formatifRaw !== undefined ? toScoreMin40(formatifRaw, minVal) : fallbackNum,
+    praktek: praktekRaw !== undefined ? toScoreOrZero(praktekRaw) : fallbackNum,
+    formatif: formatifRaw !== undefined ? toScoreOrZero(formatifRaw) : fallbackNum,
   };
 }
 
 export async function parseGradeSpreadsheet(
   file: File,
-  minVal = 40
+  _minVal = 40
 ): Promise<ParsedGradeRow[]> {
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
@@ -156,11 +155,11 @@ export async function parseGradeSpreadsheet(
 
     if (!nis && !nisn && !nama) continue;
 
-    const tp1 = readTpPair(row, 1, minVal);
-    const tp2 = readTpPair(row, 2, minVal);
-    const tp3 = readTpPair(row, 3, minVal);
-    const tp4 = readTpPair(row, 4, minVal);
-    const nilaiSas = toScoreMin40(findValue(row, ['nilaisas', 'sas', 'uas', 'pas']), minVal);
+    const tp1 = readTpPair(row, 1);
+    const tp2 = readTpPair(row, 2);
+    const tp3 = readTpPair(row, 3);
+    const tp4 = readTpPair(row, 4);
+    const nilaiSas = toScoreOrZero(findValue(row, ['nilaisas', 'sas', 'uas', 'pas']));
     const jenisKelamin = parseGender(findValue(row, ['jeniskelamin', 'jk', 'lp', 'gender']));
 
     const totalKehadiranRaw = findValue(row, ['totalkehadiran', 'kehadiran', 'hadir', 'jumlahhadir']);

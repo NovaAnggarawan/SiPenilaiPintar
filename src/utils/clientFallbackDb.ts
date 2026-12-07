@@ -15,7 +15,7 @@ import type {
 import type { ParsedGradeRow } from './fileParsers';
 import { DEFAULT_FORMULA_CONFIG, normalizeFormulaConfig } from './formulaEngine';
 
-const STORAGE_KEY = 'sinilai_hadir_vercel_db_v1';
+const STORAGE_KEY = 'sinilai_hadir_db_v2';
 
 export interface AppStateResponse {
   students: StudentRecord[];
@@ -24,12 +24,12 @@ export interface AppStateResponse {
   attendanceDbStatus: AttendanceDbStatus;
 }
 
-function normalizeScore(val: unknown, minVal = 40): number {
-  if (val === null || val === undefined) return minVal;
+function normalizeScore(val: unknown): number {
+  if (val === null || val === undefined) return 0;
   const trimmed = String(val).trim();
-  if (trimmed === '' || trimmed === '-') return minVal;
+  if (trimmed === '' || trimmed === '-') return 0;
   const num = Number(trimmed);
-  if (!Number.isFinite(num) || num <= 0) return minVal;
+  if (!Number.isFinite(num) || num <= 0) return 0;
   return Math.min(100, Math.round(num));
 }
 
@@ -62,6 +62,10 @@ function loadLocalDb(): SchoolDatabaseSchema {
           parsed.formulaConfig.bobotKehadiranKomponen === undefined ||
           parsed.formulaConfig.bobotNilaiAsliKomponen === undefined ||
           parsed.formulaConfig.bobotHadir === undefined ||
+          parsed.formulaConfig.nilaiMaksimalKosong === undefined ||
+          parsed.formulaConfig.batasNilaiBawah === undefined ||
+          parsed.formulaConfig.maxNilaiDiBawahBatas === undefined ||
+          parsed.formulaConfig.maxNilaiPraktekFormatif === undefined ||
           parsed.formulaConfig.minNilaiRapot === undefined ||
           parsed.formulaConfig.maxNilaiRapot === undefined
         ) {
@@ -135,7 +139,6 @@ export const localFallbackApi = {
       db.gradeEntries = [];
     }
 
-    const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
     rows.forEach((r, i) => {
       const nis = String(r.nis ?? '').trim();
       const nisn = String(r.nisn ?? '').trim();
@@ -180,15 +183,15 @@ export const localFallbackApi = {
         jenisKelamin: r.jenisKelamin
           ? normalizeGender(r.jenisKelamin)
           : matchedAtt?.jenisKelamin || 'L',
-        tp1Praktek: normalizeScore(r.tp1Praktek, minVal),
-        tp1Formatif: normalizeScore(r.tp1Formatif, minVal),
-        tp2Praktek: normalizeScore(r.tp2Praktek, minVal),
-        tp2Formatif: normalizeScore(r.tp2Formatif, minVal),
-        tp3Praktek: normalizeScore(r.tp3Praktek, minVal),
-        tp3Formatif: normalizeScore(r.tp3Formatif, minVal),
-        tp4Praktek: normalizeScore(r.tp4Praktek, minVal),
-        tp4Formatif: normalizeScore(r.tp4Formatif, minVal),
-        nilaiSas: normalizeScore(r.nilaiSas, minVal),
+        tp1Praktek: normalizeScore(r.tp1Praktek),
+        tp1Formatif: normalizeScore(r.tp1Formatif),
+        tp2Praktek: normalizeScore(r.tp2Praktek),
+        tp2Formatif: normalizeScore(r.tp2Formatif),
+        tp3Praktek: normalizeScore(r.tp3Praktek),
+        tp3Formatif: normalizeScore(r.tp3Formatif),
+        tp4Praktek: normalizeScore(r.tp4Praktek),
+        tp4Formatif: normalizeScore(r.tp4Formatif),
+        nilaiSas: normalizeScore(r.nilaiSas),
         uploadedAt: now,
       };
 
@@ -248,7 +251,6 @@ export const localFallbackApi = {
       db.attendanceMaster.push(attRecord);
     }
 
-    const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
     db.gradeEntries.push({
       id: `std-${Date.now()}`,
       nis,
@@ -256,15 +258,15 @@ export const localFallbackApi = {
       nama,
       kelas,
       jenisKelamin,
-      tp1Praktek: normalizeScore(body.tp1Praktek, minVal),
-      tp1Formatif: normalizeScore(body.tp1Formatif, minVal),
-      tp2Praktek: normalizeScore(body.tp2Praktek, minVal),
-      tp2Formatif: normalizeScore(body.tp2Formatif, minVal),
-      tp3Praktek: normalizeScore(body.tp3Praktek, minVal),
-      tp3Formatif: normalizeScore(body.tp3Formatif, minVal),
-      tp4Praktek: normalizeScore(body.tp4Praktek, minVal),
-      tp4Formatif: normalizeScore(body.tp4Formatif, minVal),
-      nilaiSas: normalizeScore(body.nilaiSas, minVal),
+      tp1Praktek: normalizeScore(body.tp1Praktek),
+      tp1Formatif: normalizeScore(body.tp1Formatif),
+      tp2Praktek: normalizeScore(body.tp2Praktek),
+      tp2Formatif: normalizeScore(body.tp2Formatif),
+      tp3Praktek: normalizeScore(body.tp3Praktek),
+      tp3Formatif: normalizeScore(body.tp3Formatif),
+      tp4Praktek: normalizeScore(body.tp4Praktek),
+      tp4Formatif: normalizeScore(body.tp4Formatif),
+      nilaiSas: normalizeScore(body.nilaiSas),
       uploadedAt: now,
     });
 
@@ -278,18 +280,17 @@ export const localFallbackApi = {
     const idx = db.gradeEntries.findIndex((g) => g.id === id);
     if (idx === -1) throw new Error('Siswa tidak ditemukan.');
     const current = db.gradeEntries[idx];
-    const minVal = db.formulaConfig.nilaiMinimalKosongNol ?? 40;
     db.gradeEntries[idx] = {
       ...current,
-      tp1Praktek: patch.tp1Praktek !== undefined ? normalizeScore(patch.tp1Praktek, minVal) : current.tp1Praktek,
-      tp1Formatif: patch.tp1Formatif !== undefined ? normalizeScore(patch.tp1Formatif, minVal) : current.tp1Formatif,
-      tp2Praktek: patch.tp2Praktek !== undefined ? normalizeScore(patch.tp2Praktek, minVal) : current.tp2Praktek,
-      tp2Formatif: patch.tp2Formatif !== undefined ? normalizeScore(patch.tp2Formatif, minVal) : current.tp2Formatif,
-      tp3Praktek: patch.tp3Praktek !== undefined ? normalizeScore(patch.tp3Praktek, minVal) : current.tp3Praktek,
-      tp3Formatif: patch.tp3Formatif !== undefined ? normalizeScore(patch.tp3Formatif, minVal) : current.tp3Formatif,
-      tp4Praktek: patch.tp4Praktek !== undefined ? normalizeScore(patch.tp4Praktek, minVal) : current.tp4Praktek,
-      tp4Formatif: patch.tp4Formatif !== undefined ? normalizeScore(patch.tp4Formatif, minVal) : current.tp4Formatif,
-      nilaiSas: patch.nilaiSas !== undefined ? normalizeScore(patch.nilaiSas, minVal) : current.nilaiSas,
+      tp1Praktek: patch.tp1Praktek !== undefined ? normalizeScore(patch.tp1Praktek) : current.tp1Praktek,
+      tp1Formatif: patch.tp1Formatif !== undefined ? normalizeScore(patch.tp1Formatif) : current.tp1Formatif,
+      tp2Praktek: patch.tp2Praktek !== undefined ? normalizeScore(patch.tp2Praktek) : current.tp2Praktek,
+      tp2Formatif: patch.tp2Formatif !== undefined ? normalizeScore(patch.tp2Formatif) : current.tp2Formatif,
+      tp3Praktek: patch.tp3Praktek !== undefined ? normalizeScore(patch.tp3Praktek) : current.tp3Praktek,
+      tp3Formatif: patch.tp3Formatif !== undefined ? normalizeScore(patch.tp3Formatif) : current.tp3Formatif,
+      tp4Praktek: patch.tp4Praktek !== undefined ? normalizeScore(patch.tp4Praktek) : current.tp4Praktek,
+      tp4Formatif: patch.tp4Formatif !== undefined ? normalizeScore(patch.tp4Formatif) : current.tp4Formatif,
+      nilaiSas: patch.nilaiSas !== undefined ? normalizeScore(patch.nilaiSas) : current.nilaiSas,
     };
     saveLocalDb(db);
     return buildResponse(db);

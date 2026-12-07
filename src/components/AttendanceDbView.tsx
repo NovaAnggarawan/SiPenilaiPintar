@@ -259,12 +259,14 @@ export function AttendanceDbView({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+          <table className="w-full text-xs border-separate border-spacing-0">
+            <thead className="bg-slate-50 text-slate-600 [&_th]:border-b [&_th]:border-slate-200">
               <tr>
+                <th className="sticky left-0 z-20 bg-slate-50 text-left font-medium px-4 py-3 min-w-[185px] border-r border-slate-300 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
+                  NAMA SISWA
+                </th>
                 <th className="text-left font-medium px-4 py-3">NIS</th>
                 <th className="text-left font-medium px-4 py-3">NISN</th>
-                <th className="text-left font-medium px-4 py-3">NAMA SISWA</th>
                 <th className="text-center font-medium px-3 py-3">KELAS</th>
                 <th className="text-right font-medium px-3 py-3">HADIR</th>
                 <th className="text-right font-medium px-3 py-3">SAKIT</th>
@@ -275,7 +277,7 @@ export function AttendanceDbView({
                 <th className="text-right font-medium px-4 py-3">AKSI</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 font-mono-num">
+            <tbody className="font-mono-num [&_td]:border-b [&_td]:border-slate-200">
               {filtered.map((rec) => {
                 const isEditing = editingNis === rec.nis;
                 const pct = Math.round(
@@ -284,13 +286,13 @@ export function AttendanceDbView({
                     100
                 );
                 return (
-                  <tr key={rec.nis} className="hover:bg-slate-50">
-                    <td className="px-4 py-2.5 text-slate-700">{rec.nis}</td>
-                    <td className="px-4 py-2.5 text-slate-500">{rec.nisn}</td>
-                    <td className="px-4 py-2.5 font-sans font-medium text-slate-900">
+                  <tr key={rec.nis} className="group hover:bg-slate-50">
+                    <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-4 py-2.5 font-sans font-medium text-slate-900 min-w-[185px] whitespace-nowrap border-r border-slate-300 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
                       {rec.nama}
                     </td>
-                    <td className="px-3 py-2.5 text-center text-slate-700">{rec.kelas}</td>
+                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{rec.nis}</td>
+                    <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{rec.nisn}</td>
+                    <td className="px-3 py-2.5 text-center text-slate-700 whitespace-nowrap">{rec.kelas}</td>
                     <td className="px-3 py-2.5 text-right">
                       {isEditing ? (
                         <input
