@@ -452,7 +452,7 @@ export function GradeUploadView({
                 Pratinjau Konversi Otomatis · {fileName}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5 font-mono-num">
-                {parsedRows.length} siswa siap diproses · Praktek &amp; Formatif × %Hadir · Bobot TP {formulaConfig.bobotTP}% &amp; SAS {formulaConfig.bobotSAS}% · Kosong/0 = {formulaConfig.nilaiMinimalKosongNol}
+                {parsedRows.length} siswa siap diproses · Kosong/0 = {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→maks {formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→maks {formulaConfig.maxNilaiPraktekFormatif} · TP {formulaConfig.bobotTP}% &amp; SAS {formulaConfig.bobotSAS}%
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -552,17 +552,17 @@ export function GradeUploadView({
                       <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
                         {totalHadir}/{formulaConfig.hariEfektif}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp1Raw}
+                      <td className="px-2.5 py-2.5 text-right text-slate-700" title={`Awal: ${preview.tp1Raw}`}>
+                        {preview.tp1}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp2Raw}
+                      <td className="px-2.5 py-2.5 text-right text-slate-700" title={`Awal: ${preview.tp2Raw}`}>
+                        {preview.tp2}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp3Raw}
+                      <td className="px-2.5 py-2.5 text-right text-slate-700" title={`Awal: ${preview.tp3Raw}`}>
+                        {preview.tp3}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp4Raw}
+                      <td className="px-2.5 py-2.5 text-right text-slate-700" title={`Awal: ${preview.tp4Raw}`}>
+                        {preview.tp4}
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-800 font-semibold">
                         {preview.rataRataTpRaw}

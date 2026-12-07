@@ -14,6 +14,10 @@ import type {
   ComputedStudentReport,
   FormulaConfig,
 } from '../types/grading';
+import {
+  calcAttendanceScoreRaw,
+  calcTpAvgWithAttendance,
+} from '../utils/formulaEngine';
 import { exportToExcel, exportToPdf } from '../utils/reportExporters';
 
 export interface StudentGradePatch {
@@ -59,7 +63,7 @@ export function LedgerDashboardView({
   const [genderFilter, setGenderFilter] = useState<'ALL' | 'L' | 'P'>('ALL');
   const [attendanceTier, setAttendanceTier] = useState<string>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('no');
-  const [tpDisplayMode, setTpDisplayMode] = useState<'uploaded' | 'adjusted'>('uploaded');
+  const [tpDisplayMode, setTpDisplayMode] = useState<'uploaded' | 'adjusted'>('adjusted');
   const [syncing, setSyncing] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -79,6 +83,7 @@ export function LedgerDashboardView({
   const bottomScrollRef = useRef<HTMLDivElement | null>(null);
   const bottomSpacerRef = useRef<HTMLDivElement | null>(null);
   const syncingScrollRef = useRef<'table' | 'bottom' | null>(null);
+  const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
 
   const availableClasses = useMemo(() => {
     const set = new Set(reports.map((r) => r.kelas));
@@ -184,11 +189,16 @@ export function LedgerDashboardView({
     if (!tableEl || !spacerEl) return;
     const syncWidth = () => {
       spacerEl.style.width = `${tableEl.scrollWidth}px`;
+      setHasHorizontalOverflow(tableEl.scrollWidth > tableEl.clientWidth + 1);
     };
     syncWidth();
     const ro = new ResizeObserver(syncWidth);
     ro.observe(tableEl);
-    return () => ro.disconnect();
+    window.addEventListener('resize', syncWidth);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', syncWidth);
+    };
   }, [filteredReports.length, tpDisplayMode]);
 
   function handleTableScroll() {
@@ -211,6 +221,27 @@ export function LedgerDashboardView({
     requestAnimationFrame(() => {
       syncingScrollRef.current = null;
     });
+  }
+
+  function handleTableWheel(e: React.WheelEvent<HTMLDivElement>) {
+    const tableEl = tableScrollRef.current;
+    const bottomEl = bottomScrollRef.current;
+    if (!tableEl || !bottomEl) return;
+    const horizontalDelta =
+      Math.abs(e.deltaX) > 0 ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (horizontalDelta !== 0) {
+      const nextLeft = Math.max(
+        0,
+        Math.min(
+          tableEl.scrollWidth - tableEl.clientWidth,
+          tableEl.scrollLeft + horizontalDelta
+        )
+      );
+      if (nextLeft !== tableEl.scrollLeft) {
+        tableEl.scrollLeft = nextLeft;
+        bottomEl.scrollLeft = nextLeft;
+      }
+    }
   }
 
   async function saveInlineEdit(id: string) {
@@ -577,7 +608,8 @@ export function LedgerDashboardView({
             <div
               ref={tableScrollRef}
               onScroll={handleTableScroll}
-              className="overflow-auto max-h-[68vh] relative"
+              onWheel={handleTableWheel}
+              className="overflow-y-auto hide-x-scrollbar max-h-[68vh] relative"
             >
               <table className="w-full text-[11px] border-separate border-spacing-0">
               <thead className="sticky top-0 z-20 bg-slate-50 text-slate-700 [&_th]:border-b [&_th]:border-slate-200">
@@ -853,16 +885,30 @@ export function LedgerDashboardView({
 
                       {/* TP 1..4 */}
                       {tpPairs.map((tp) => {
+                        const nilaiKehadiranRaw = calcAttendanceScoreRaw(
+                          Math.min(formulaConfig.hariEfektif, Math.max(0, r.totalKehadiran)),
+                          r.sakit,
+                          r.izin,
+                          r.alpa,
+                          formulaConfig
+                        );
                         const liveAvg = isEditing
-                          ? Math.round(
-                              ((editScores[tp.pKey] <= 0
-                                ? formulaConfig.nilaiMinimalKosongNol ?? 40
-                                : editScores[tp.pKey]) +
-                                (editScores[tp.fKey] <= 0
+                          ? tpDisplayMode === 'adjusted'
+                            ? calcTpAvgWithAttendance(
+                                editScores[tp.pKey],
+                                editScores[tp.fKey],
+                                nilaiKehadiranRaw,
+                                formulaConfig
+                              ).rataTp
+                            : Math.round(
+                                ((editScores[tp.pKey] <= 0
                                   ? formulaConfig.nilaiMinimalKosongNol ?? 40
-                                  : editScores[tp.fKey])) /
-                                2
-                            )
+                                  : editScores[tp.pKey]) +
+                                  (editScores[tp.fKey] <= 0
+                                    ? formulaConfig.nilaiMinimalKosongNol ?? 40
+                                    : editScores[tp.fKey])) /
+                                  2
+                              )
                           : tpDisplayMode === 'uploaded'
                           ? tp.rawAvg
                           : tp.adjAvg;
@@ -871,7 +917,7 @@ export function LedgerDashboardView({
                           <Fragment key={`${r.id}-tp-${tp.num}`}>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload: ${tp.pRaw <= 0 ? 'Kosong' : tp.pRaw} · Setelah penyesuaian kehadiran: ${tp.pHadir}`}
+                              title={`Upload asli: ${tp.pRaw <= 0 ? 'Kosong (0)' : tp.pRaw} · Hasil penyesuaian kehadiran: ${tp.pHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -889,17 +935,23 @@ export function LedgerDashboardView({
                                 />
                               ) : tpDisplayMode === 'uploaded' ? (
                                 tp.pRaw <= 0 ? (
-                                  <span className="text-slate-400">-</span>
+                                  <span className="text-slate-400">0</span>
                                 ) : (
                                   tp.pRaw
                                 )
                               ) : (
-                                tp.pHadir
+                                <span
+                                  className={
+                                    tp.pRaw <= 0 ? 'text-teal-800 font-medium' : undefined
+                                  }
+                                >
+                                  {tp.pHadir}
+                                </span>
                               )}
                             </td>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload: ${tp.fRaw <= 0 ? 'Kosong' : tp.fRaw} · Setelah penyesuaian kehadiran: ${tp.fHadir}`}
+                              title={`Upload asli: ${tp.fRaw <= 0 ? 'Kosong (0)' : tp.fRaw} · Hasil penyesuaian kehadiran: ${tp.fHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -917,12 +969,18 @@ export function LedgerDashboardView({
                                 />
                               ) : tpDisplayMode === 'uploaded' ? (
                                 tp.fRaw <= 0 ? (
-                                  <span className="text-slate-400">-</span>
+                                  <span className="text-slate-400">0</span>
                                 ) : (
                                   tp.fRaw
                                 )
                               ) : (
-                                tp.fHadir
+                                <span
+                                  className={
+                                    tp.fRaw <= 0 ? 'text-teal-800 font-medium' : undefined
+                                  }
+                                >
+                                  {tp.fHadir}
+                                </span>
                               )}
                             </td>
                             <td
@@ -1061,14 +1119,16 @@ export function LedgerDashboardView({
               </tbody>
             </table>
             </div>
-            {/* Penggulir horizontal beku di bawah agar tidak tenggelam saat scroll */}
+            {/* Satu-satunya penggulir horizontal beku di bawah agar tidak tenggelam saat scroll */}
             <div
               ref={bottomScrollRef}
               onScroll={handleBottomScroll}
-              className="sticky bottom-0 z-30 overflow-x-auto bg-slate-50 border-t border-slate-200 rounded-b-lg"
+              className={`sticky bottom-0 z-30 overflow-x-auto overflow-y-hidden sticky-x-bar bg-slate-50 border-t border-slate-200 rounded-b-lg ${
+                hasHorizontalOverflow ? 'block' : 'hidden'
+              }`}
               aria-label="Penggulir horizontal tabel nilai"
             >
-              <div ref={bottomSpacerRef} className="h-3" />
+              <div ref={bottomSpacerRef} className="h-px" />
             </div>
           </>
         )}

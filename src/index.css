@@ -16,6 +16,45 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  .hide-x-scrollbar {
+    overflow-x: auto;
+  }
+
+  .hide-x-scrollbar::-webkit-scrollbar:horizontal {
+    display: none;
+    height: 0;
+  }
+
+  @supports (-moz-appearance: none) {
+    .hide-x-scrollbar {
+      overflow-x: hidden;
+    }
+  }
+
+  .sticky-x-bar {
+    scrollbar-width: auto;
+    scrollbar-color: #94a3b8 #f1f5f9;
+  }
+
+  .sticky-x-bar::-webkit-scrollbar {
+    height: 12px;
+  }
+
+  .sticky-x-bar::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 0 0 8px 8px;
+  }
+
+  .sticky-x-bar::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 9999px;
+    border: 2px solid #f1f5f9;
+  }
+
+  .sticky-x-bar::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+  }
 }
 
 @media print {
