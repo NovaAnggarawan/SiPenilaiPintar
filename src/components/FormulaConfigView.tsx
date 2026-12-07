@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Check, RotateCcw, Save } from 'lucide-react';
 import type { FormulaConfig } from '../types/grading';
-import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from '../utils/formulaEngine';
+import {
+  computeStudentReport,
+  DEFAULT_FORMULA_CONFIG,
+  normalizeFormulaConfig,
+} from '../utils/formulaEngine';
 
 interface FormulaConfigViewProps {
   config: FormulaConfig;
@@ -13,9 +17,12 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const totalWeight = draft.bobotTP + draft.bobotSAS;
+  const normalizedDraft = normalizeFormulaConfig(draft, config);
+  const totalRapotWeight = normalizedDraft.bobotTP + normalizedDraft.bobotSAS;
+  const totalCompWeight =
+    normalizedDraft.bobotKehadiranKomponen + normalizedDraft.bobotNilaiAsliKomponen;
 
-  // Simulasi bukti keadilan konversi: tiga siswa dengan nilai akademik SAMA PERSIS (Praktek/Formatif/SAS sama)
+  // Simulasi bukti dengan nilai akademik SAMA (85) tetapi kehadiran berbeda
   const sampleFull = computeStudentReport(
     {
       id: 'sim-1',
@@ -24,24 +31,24 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
       nama: 'Siswa Hadir Penuh (100% Hadir)',
       kelas: 'Simulasi',
       jenisKelamin: 'P',
-      totalKehadiran: draft.hariEfektif,
+      totalKehadiran: normalizedDraft.hariEfektif,
       sakit: 0,
       izin: 0,
       alpa: 0,
       attendanceSource: 'Simulasi',
       lastAttendanceSync: '',
-      tp1Praktek: 78,
-      tp1Formatif: 76,
-      tp2Praktek: 80,
-      tp2Formatif: 78,
-      tp3Praktek: 74,
-      tp3Formatif: 76,
-      tp4Praktek: 82,
-      tp4Formatif: 80,
-      nilaiSas: 78,
+      tp1Praktek: 85,
+      tp1Formatif: 85,
+      tp2Praktek: 85,
+      tp2Formatif: 85,
+      tp3Praktek: 85,
+      tp3Formatif: 85,
+      tp4Praktek: 85,
+      tp4Formatif: 85,
+      nilaiSas: 85,
       uploadedAt: null,
     },
-    draft,
+    normalizedDraft,
     0
   );
 
@@ -50,27 +57,27 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
       id: 'sim-2',
       nis: '002',
       nisn: '002',
-      nama: 'Siswa Pernah Izin/Sakit (0 Alpa)',
+      nama: 'Siswa Sakit & Izin (0 Alpa)',
       kelas: 'Simulasi',
       jenisKelamin: 'L',
-      totalKehadiran: Math.max(0, draft.hariEfektif - 4),
-      sakit: 2,
+      totalKehadiran: Math.max(0, normalizedDraft.hariEfektif - 5),
+      sakit: 3,
       izin: 2,
       alpa: 0,
       attendanceSource: 'Simulasi',
       lastAttendanceSync: '',
-      tp1Praktek: 92,
-      tp1Formatif: 90,
-      tp2Praktek: 94,
-      tp2Formatif: 92,
-      tp3Praktek: 88,
-      tp3Formatif: 90,
-      tp4Praktek: 92,
-      tp4Formatif: 90,
-      nilaiSas: 90,
+      tp1Praktek: 85,
+      tp1Formatif: 85,
+      tp2Praktek: 85,
+      tp2Formatif: 85,
+      tp3Praktek: 85,
+      tp3Formatif: 85,
+      tp4Praktek: 85,
+      tp4Formatif: 85,
+      nilaiSas: 85,
       uploadedAt: null,
     },
-    draft,
+    normalizedDraft,
     1
   );
 
@@ -79,34 +86,40 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
       id: 'sim-3',
       nis: '003',
       nisn: '003',
-      nama: 'Siswa Ada Alpa (6 Alpa)',
+      nama: 'Siswa Ada Alpa (S:2 I:4 A:12)',
       kelas: 'Simulasi',
       jenisKelamin: 'L',
-      totalKehadiran: Math.max(0, draft.hariEfektif - 14),
-      sakit: 4,
+      totalKehadiran: Math.max(0, normalizedDraft.hariEfektif - 18),
+      sakit: 2,
       izin: 4,
-      alpa: 6,
+      alpa: 12,
       attendanceSource: 'Simulasi',
       lastAttendanceSync: '',
-      tp1Praktek: 92,
-      tp1Formatif: 90,
-      tp2Praktek: 94,
-      tp2Formatif: 92,
-      tp3Praktek: 88,
-      tp3Formatif: 90,
-      tp4Praktek: 92,
-      tp4Formatif: 90,
-      nilaiSas: 90,
+      tp1Praktek: 85,
+      tp1Formatif: 85,
+      tp2Praktek: 85,
+      tp2Formatif: 85,
+      tp3Praktek: 85,
+      tp3Formatif: 85,
+      tp4Praktek: 85,
+      tp4Formatif: 85,
+      nilaiSas: 85,
       uploadedAt: null,
     },
-    draft,
+    normalizedDraft,
     2
   );
 
+  function syncBoundsOnBlur() {
+    setDraft((prev) => normalizeFormulaConfig(prev, config));
+  }
+
   async function handleSave() {
+    const cleanConfig = normalizeFormulaConfig(draft, config);
+    setDraft(cleanConfig);
     setSaving(true);
     try {
-      await onSave(draft);
+      await onSave(cleanConfig);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 2500);
     } finally {
@@ -123,10 +136,10 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
-            Formula Pembobotan Transparan
+            Formula Pembobotan Kehadiran &amp; Nilai Rapot
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Praktek &amp; Formatif dikalikan rasio kehadiran, nilai kosong/0 otomatis menjadi {draft.nilaiMinimalKosongNol}, hasil akhir selalu bilangan bulat.
+            Nilai Praktek &amp; Formatif memadukan skor kehadiran ({normalizedDraft.bobotKehadiranKomponen}%) dan nilai upload asli ({normalizedDraft.bobotNilaiAsliKomponen}%), nilai kosong/0 otomatis {normalizedDraft.nilaiMinimalKosongNol}, hasil dibulatkan bulat.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -155,20 +168,23 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
         <p className="text-xs font-medium text-slate-500">
           Persamaan Konversi Nilai Rapot Aktif
         </p>
-        <div className="font-mono-num text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-md p-4 overflow-x-auto space-y-1.5">
+        <div className="font-mono-num text-xs sm:text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-md p-4 overflow-x-auto space-y-1.5">
           <p>
-            1) Praktek &amp; Formatif Terkonversi = Nilai (kosong/0 = {draft.nilaiMinimalKosongNol}) × (Total Hadir ÷ {draft.hariEfektif} Hari Efektif)
+            1) Nilai Kehadiran = (((H × {normalizedDraft.bobotHadir}) + (S × {normalizedDraft.bobotSakit}) + (I × {normalizedDraft.bobotIzin}) + (A × {normalizedDraft.bobotAlpa})) ÷ {normalizedDraft.hariEfektif} Pertemuan) × {normalizedDraft.maxNilaiKehadiran}
           </p>
           <p>
-            2) Nilai Gabungan = ({draft.bobotTP}% × Rata2 TP Terkonversi) + ({draft.bobotSAS}% × Nilai SAS) → Pembulatan Bulat
+            2) Praktek &amp; Formatif = (Nilai Kehadiran × {normalizedDraft.bobotKehadiranKomponen}%) + (Nilai Asli [kosong/0 = {normalizedDraft.nilaiMinimalKosongNol}] × {normalizedDraft.bobotNilaiAsliKomponen}%) → Rata2 TP (Bulat)
           </p>
           <p>
-            3) Hierarki Kehadiran: Hadir Penuh 100% ({draft.minNilaiHadirPenuh}–100) &gt; Izin/Sakit ({draft.minNilaiIzinSakit}–{draft.maxNilaiIzinSakit}) &gt; Ada Alpa ({draft.nilaiMinimalKosongNol}–{draft.maxNilaiDenganAlpa})
+            3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (Bulat)
+          </p>
+          <p>
+            4) Ketercapaian TP (R / T) = (Rata2 TP_i + Nilai SAS) ÷ 2
           </p>
         </div>
-        {totalWeight !== 100 && (
+        {(totalRapotWeight !== 100 || totalCompWeight !== 100) && (
           <p className="text-xs text-amber-700 font-medium">
-            Catatan: Total bobot TP + SAS saat ini adalah {totalWeight}%. Sistem menormalisasi proporsi bobot otomatis ke 100%.
+            Catatan: Total proporsi bobot otomatis dinormalisasi ke 100% jika tidak berjumlah tepat 100%.
           </p>
         )}
       </div>
@@ -178,21 +194,22 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-200 pb-3">
             <h2 className="text-base font-semibold text-slate-900">
-              Komponen Bobot &amp; Jaminan Hierarki Kehadiran
+              Parameter Formula Kehadiran &amp; Pembobotan
             </h2>
             <span
               className={`text-xs font-mono-num font-semibold ${
-                totalWeight === 100 ? 'text-emerald-700' : 'text-amber-700'
+                totalRapotWeight === 100 ? 'text-emerald-700' : 'text-amber-700'
               }`}
             >
-              Total Bobot: {totalWeight}%
+              Bobot Rapot: {totalRapotWeight}%
             </span>
           </div>
 
+          {/* Baris 1: Bobot TP, SAS, Total Pertemuan */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Bobot Rata-rata TP (%)
+                Bobot Rata2 Keseluruhan TP (%)
               </label>
               <input
                 type="number"
@@ -200,6 +217,7 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
                 max={100}
                 value={draft.bobotTP}
                 onChange={(e) => setDraft({ ...draft, bobotTP: Math.round(Number(e.target.value) || 0) })}
+                onBlur={syncBoundsOnBlur}
                 className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
@@ -213,12 +231,13 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
                 max={100}
                 value={draft.bobotSAS}
                 onChange={(e) => setDraft({ ...draft, bobotSAS: Math.round(Number(e.target.value) || 0) })}
+                onBlur={syncBoundsOnBlur}
                 className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Hari Efektif Semester
+                Total Pertemuan (Hari Efektif)
               </label>
               <input
                 type="number"
@@ -228,135 +247,230 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
                 onChange={(e) =>
                   setDraft({ ...draft, hariEfektif: Math.max(1, Math.round(Number(e.target.value) || 1)) })
                 }
+                onBlur={syncBoundsOnBlur}
                 className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3 border-t border-slate-200">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Nilai Pengganti Kosong / 0
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={75}
-                value={draft.nilaiMinimalKosongNol}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    nilaiMinimalKosongNol: Math.min(75, Math.max(1, Math.round(Number(e.target.value) || 40))),
-                  })
-                }
-                className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-              />
-              <p className="text-[11px] text-slate-500 mt-1">
-                Semua nilai Praktek, Formatif, atau SAS yang kosong/0 otomatis diisi nilai ini.
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Penalti Alpa per Hari (Poin)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={10}
-                value={draft.penaltiAlpaPerHari}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    penaltiAlpaPerHari: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                  })
-                }
-                className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-              />
-              <p className="text-[11px] text-slate-500 mt-1">
-                Pengurangan tambahan per hari Alpa pada siswa di Tier Ada Alpa.
-              </p>
-            </div>
-          </div>
-
+          {/* Baris 2: Komponen Praktek & Formatif (Max Kehadiran 90, 30% Hadir + 70% Asli) */}
           <div className="pt-3 border-t border-slate-200 space-y-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                Rentang Nilai Tiap Tier Kehadiran (Bilangan Bulat)
+                Komponen Nilai Praktek &amp; Formatif
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Menjamin siswa hadir penuh tidak pernah lebih rendah dari yang pernah absen atau memiliki Alpa.
+                Mengatur nilai maksimal kehadiran serta porsi penggabungan nilai kehadiran dengan nilai upload asli.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Min Hadir Penuh (100%)
+                  Nilai Maksimal Kehadiran
                 </label>
                 <input
                   type="number"
-                  min={50}
+                  min={1}
                   max={100}
-                  value={draft.minNilaiHadirPenuh}
+                  value={draft.maxNilaiKehadiran}
                   onChange={(e) =>
                     setDraft({
                       ...draft,
-                      minNilaiHadirPenuh: Math.min(100, Math.max(50, Math.round(Number(e.target.value) || 86))),
+                      maxNilaiKehadiran: Math.round(Number(e.target.value) || 0),
                     })
                   }
+                  onBlur={syncBoundsOnBlur}
                   className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Min Izin/Sakit
+                  Porsi Nilai Kehadiran (%)
                 </label>
                 <input
                   type="number"
-                  min={40}
+                  min={0}
+                  max={100}
+                  value={draft.bobotKehadiranKomponen}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      bobotKehadiranKomponen: Math.round(Number(e.target.value) || 0),
+                    })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Porsi Nilai Asli (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={draft.bobotNilaiAsliKomponen}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      bobotNilaiAsliKomponen: Math.round(Number(e.target.value) || 0),
+                    })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Baris 3: Bobot H, S, I, A */}
+          <div className="pt-3 border-t border-slate-200 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Pengali Status Kehadiran (H, S, I, A)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Menentukan bobot setiap status kehadiran dalam perhitungan skor kehadiran siswa.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Hadir (H)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={2}
+                  value={draft.bobotHadir}
+                  onChange={(e) =>
+                    setDraft({ ...draft, bobotHadir: Number(e.target.value) || 0 })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Sakit (S)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={2}
+                  value={draft.bobotSakit}
+                  onChange={(e) =>
+                    setDraft({ ...draft, bobotSakit: Number(e.target.value) || 0 })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Izin (I)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={2}
+                  value={draft.bobotIzin}
+                  onChange={(e) =>
+                    setDraft({ ...draft, bobotIzin: Number(e.target.value) || 0 })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Alpa (A)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={2}
+                  value={draft.bobotAlpa}
+                  onChange={(e) =>
+                    setDraft({ ...draft, bobotAlpa: Number(e.target.value) || 0 })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Baris 4: Nilai Kosong/0 + Batas Minimal & Maksimal Rapot */}
+          <div className="pt-3 border-t border-slate-200 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Batas Minimal &amp; Maksimal Nilai Rapot + Nilai Kosong/0
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Nilai upload yang sudah ada tetap dipertahankan; pengaturan ini hanya mengisi sel kosong/0 dan membatasi rentang Nilai Rapot akhir.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Nilai Pengganti Kosong / 0
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={75}
+                  value={draft.nilaiMinimalKosongNol}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      nilaiMinimalKosongNol: Math.round(Number(e.target.value) || 0),
+                    })
+                  }
+                  onBlur={syncBoundsOnBlur}
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Nilai Rapot Minimal
+                </label>
+                <input
+                  type="number"
+                  min={0}
                   max={99}
-                  value={draft.minNilaiIzinSakit}
+                  value={draft.minNilaiRapot}
                   onChange={(e) =>
                     setDraft({
                       ...draft,
-                      minNilaiIzinSakit: Math.min(99, Math.max(40, Math.round(Number(e.target.value) || 75))),
+                      minNilaiRapot: Math.max(0, Math.round(Number(e.target.value) || 0)),
                     })
                   }
+                  onBlur={syncBoundsOnBlur}
                   className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Maks Izin/Sakit
+                  Nilai Rapot Maksimal
                 </label>
                 <input
                   type="number"
-                  min={40}
-                  max={99}
-                  value={draft.maxNilaiIzinSakit}
+                  min={1}
+                  max={100}
+                  value={draft.maxNilaiRapot}
                   onChange={(e) =>
                     setDraft({
                       ...draft,
-                      maxNilaiIzinSakit: Math.min(99, Math.max(40, Math.round(Number(e.target.value) || 85))),
+                      maxNilaiRapot: Math.max(1, Math.round(Number(e.target.value) || 1)),
                     })
                   }
-                  className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Maks Ada Alpa
-                </label>
-                <input
-                  type="number"
-                  min={40}
-                  max={95}
-                  value={draft.maxNilaiDenganAlpa}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      maxNilaiDenganAlpa: Math.min(95, Math.max(40, Math.round(Number(e.target.value) || 74))),
-                    })
-                  }
+                  onBlur={syncBoundsOnBlur}
                   className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
@@ -471,14 +585,14 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
           </div>
         </div>
 
-        {/* Panel Bukti Simulasi Real-Time: Hierarki 3 Tier */}
+        {/* Panel Simulasi Real-Time */}
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6 space-y-5">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Simulasi Pembuktian Hierarki Kehadiran
+              Simulasi Perhitungan dengan Nilai Upload Sama (85)
             </h2>
             <p className="text-xs text-slate-600 mt-1">
-              Meskipun siswa yang pernah absen memiliki nilai mentah lebih tinggi, siswa yang hadir penuh (100%) tetap memperoleh Nilai Rapot lebih tinggi.
+              Menunjukkan bagaimana rumus kehadiran ({normalizedDraft.bobotKehadiranKomponen}% Skor Kehadiran + {normalizedDraft.bobotNilaiAsliKomponen}% Nilai Asli) menjaga nilai tetap wajar dan proporsional.
             </p>
           </div>
 
@@ -489,7 +603,7 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">{sim.nama}</p>
                     <p className="text-xs font-mono-num text-slate-500">
-                      Hadir {sim.totalKehadiran}/{draft.hariEfektif} ({sim.persentaseKehadiran}%) · S:{sim.sakit} I:{sim.izin} A:{sim.alpa}
+                      H:{sim.totalKehadiran} · S:{sim.sakit} · I:{sim.izin} · A:{sim.alpa} (Skor Hadir: {sim.nilaiKehadiran}/{normalizedDraft.maxNilaiKehadiran})
                     </p>
                   </div>
                   <div className="text-right">
@@ -509,31 +623,32 @@ export function FormulaConfigView({ config, onSave }: FormulaConfigViewProps) {
                 </div>
                 <div className="grid grid-cols-4 gap-2 text-xs font-mono-num bg-slate-50 p-2.5 rounded border border-slate-200">
                   <div>
-                    <span className="block text-[11px] font-sans text-slate-500">Nilai Awal</span>
+                    <span className="block text-[11px] font-sans text-slate-500">Nilai Upload</span>
                     <span className="font-medium text-slate-800">{sim.nilaiAkademikMurni}</span>
                   </div>
                   <div>
-                    <span className="block text-[11px] font-sans text-slate-500">Rata2 TP×Hadir</span>
+                    <span className="block text-[11px] font-sans text-slate-500">Skor Hadir</span>
+                    <span className="font-medium text-slate-800">{sim.nilaiKehadiran}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] font-sans text-slate-500">Rata2 TP</span>
                     <span className="font-medium text-slate-800">{sim.rataRataTp}</span>
                   </div>
                   <div>
                     <span className="block text-[11px] font-sans text-slate-500">Nilai SAS</span>
                     <span className="font-medium text-slate-800">{sim.nilaiSas}</span>
                   </div>
-                  <div>
-                    <span className="block text-[11px] font-sans text-slate-500">Tier</span>
-                    <span className="font-sans font-semibold text-slate-700">
-                      {idx === 0 ? 'Penuh' : idx === 1 ? 'Izin/Sakit' : 'Alpa'}
-                    </span>
-                  </div>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-4">
+          <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-4 space-y-1">
             <p className="text-xs font-medium text-teal-900 font-mono-num">
-              Urutan Terjamin: Hadir Penuh ({sampleFull.nilaiRapot}) &gt; Izin/Sakit ({sampleIzinSakit.nilaiRapot}) &gt; Ada Alpa ({sampleAlpa.nilaiRapot})
+              Hasil Simulasi: Hadir Penuh ({sampleFull.nilaiRapot}) ≥ Izin/Sakit ({sampleIzinSakit.nilaiRapot}) ≥ Ada Alpa ({sampleAlpa.nilaiRapot})
+            </p>
+            <p className="text-[11px] text-teal-800">
+              Batas Rapot aktif: Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot}
             </p>
           </div>
         </div>

@@ -20,36 +20,44 @@ export function StudentSummaryDrawer({
       label: 'TP 1',
       praktek: student.tp1Praktek,
       formatif: student.tp1Formatif,
+      rawScore: student.tp1Raw,
       praktekHadir: student.tp1PraktekHadir,
       formatifHadir: student.tp1FormatifHadir,
       score: student.tp1,
+      ketScore: student.ketercapaianTp.scores[0],
       status: student.ketercapaianTp.statuses[0],
     },
     {
       label: 'TP 2',
       praktek: student.tp2Praktek,
       formatif: student.tp2Formatif,
+      rawScore: student.tp2Raw,
       praktekHadir: student.tp2PraktekHadir,
       formatifHadir: student.tp2FormatifHadir,
       score: student.tp2,
+      ketScore: student.ketercapaianTp.scores[1],
       status: student.ketercapaianTp.statuses[1],
     },
     {
       label: 'TP 3',
       praktek: student.tp3Praktek,
       formatif: student.tp3Formatif,
+      rawScore: student.tp3Raw,
       praktekHadir: student.tp3PraktekHadir,
       formatifHadir: student.tp3FormatifHadir,
       score: student.tp3,
+      ketScore: student.ketercapaianTp.scores[2],
       status: student.ketercapaianTp.statuses[2],
     },
     {
       label: 'TP 4',
       praktek: student.tp4Praktek,
       formatif: student.tp4Formatif,
+      rawScore: student.tp4Raw,
       praktekHadir: student.tp4PraktekHadir,
       formatifHadir: student.tp4FormatifHadir,
       score: student.tp4,
+      ketScore: student.ketercapaianTp.scores[3],
       status: student.ketercapaianTp.statuses[3],
     },
   ];
@@ -139,33 +147,33 @@ export function StudentSummaryDrawer({
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900">
-                Data Integrasi Absensi &amp; Tier Kedisiplinan
+                Data Integrasi Absensi &amp; Skor Kehadiran
               </h3>
-              <span className="text-xs font-medium text-teal-700">
-                {student.tierLabel}
+              <span className="text-xs font-mono-num font-semibold text-teal-700">
+                Skor Kehadiran: {student.nilaiKehadiran}/{config.maxNilaiKehadiran}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-3 border border-slate-200 rounded-lg p-4">
               <div>
-                <p className="text-xs text-slate-500">Hadir</p>
+                <p className="text-xs text-slate-500">Hadir (×{config.bobotHadir})</p>
                 <p className="text-lg font-semibold font-mono-num text-emerald-700 mt-0.5">
                   {student.totalKehadiran}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Sakit (S)</p>
+                <p className="text-xs text-slate-500">Sakit (×{config.bobotSakit})</p>
                 <p className="text-lg font-semibold font-mono-num text-slate-700 mt-0.5">
                   {student.sakit}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Izin (I)</p>
+                <p className="text-xs text-slate-500">Izin (×{config.bobotIzin})</p>
                 <p className="text-lg font-semibold font-mono-num text-slate-700 mt-0.5">
                   {student.izin}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Alpa (A)</p>
+                <p className="text-xs text-slate-500">Alpa (×{config.bobotAlpa})</p>
                 <p
                   className={`text-lg font-semibold font-mono-num mt-0.5 ${
                     student.alpa > 0 ? 'text-rose-700' : 'text-slate-700'
@@ -177,14 +185,14 @@ export function StudentSummaryDrawer({
             </div>
           </section>
 
-          {/* Analisis Ketercapaian TP 1-4 (Praktek & Formatif dikalikan Kehadiran, Rata2, R dan T) */}
+          {/* Analisis Ketercapaian TP 1-4 */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900">
-                Rincian TP 1–4 (Praktek &amp; Formatif × Kehadiran)
+                Rincian TP 1–4 ({config.bobotKehadiranKomponen}% Hadir + {config.bobotNilaiAsliKomponen}% Asli)
               </h3>
               <span className="text-xs font-mono-num text-slate-600">
-                Rata2 TP: {student.rataRataTp} · SAS: {student.nilaiSas}
+                Rata2 Upload: {student.rataRataTpRaw} · TP Akhir: {student.rataRataTp} · SAS: {student.nilaiSas}
               </span>
             </div>
             <div className="border border-slate-200 rounded-lg overflow-hidden">
@@ -192,11 +200,12 @@ export function StudentSummaryDrawer({
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                   <tr>
                     <th className="text-left font-medium px-3 py-2.5">TP</th>
-                    <th className="text-right font-medium px-2.5 py-2.5">Prk Awal</th>
-                    <th className="text-right font-medium px-2.5 py-2.5">Frm Awal</th>
-                    <th className="text-right font-medium px-2.5 py-2.5">Prk×Hadir</th>
-                    <th className="text-right font-medium px-2.5 py-2.5">Frm×Hadir</th>
-                    <th className="text-right font-medium px-2.5 py-2.5">Rata2</th>
+                    <th className="text-right font-medium px-2 py-2.5">Prk Asli</th>
+                    <th className="text-right font-medium px-2 py-2.5">Frm Asli</th>
+                    <th className="text-right font-medium px-2 py-2.5">Prk Akhir</th>
+                    <th className="text-right font-medium px-2 py-2.5">Frm Akhir</th>
+                    <th className="text-right font-medium px-2 py-2.5">Rata2 TP</th>
+                    <th className="text-right font-medium px-2 py-2.5">(TP+SAS)/2</th>
                     <th className="text-right font-medium px-3 py-2.5">Status</th>
                   </tr>
                 </thead>
@@ -206,20 +215,23 @@ export function StudentSummaryDrawer({
                       <td className="px-3 py-2.5 font-sans font-medium text-slate-800">
                         {tp.label}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-500">
+                      <td className="px-2 py-2.5 text-right text-slate-500">
                         {tp.praktek}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-500">
+                      <td className="px-2 py-2.5 text-right text-slate-500">
                         {tp.formatif}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-800 font-medium">
+                      <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
                         {tp.praktekHadir}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right text-slate-800 font-medium">
+                      <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
                         {tp.formatifHadir}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right font-semibold text-slate-900">
+                      <td className="px-2 py-2.5 text-right font-semibold text-teal-800">
                         {tp.score}
+                      </td>
+                      <td className="px-2 py-2.5 text-right text-slate-700 font-medium">
+                        {tp.ketScore}
                       </td>
                       <td className="px-3 py-2.5 text-right font-sans">
                         <span
@@ -268,7 +280,18 @@ export function StudentSummaryDrawer({
                 <tbody className="divide-y divide-slate-200 font-mono-num">
                   <tr>
                     <td className="px-4 py-2.5 font-sans text-slate-700">
-                      Kontribusi Rata-rata TP (× Hadir)
+                      Skor Kehadiran
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-500">
+                      ((H×{config.bobotHadir}+S×{config.bobotSakit}+I×{config.bobotIzin}+A×{config.bobotAlpa})/{config.hariEfektif})×{config.maxNilaiKehadiran}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-medium text-slate-900">
+                      {student.nilaiKehadiran}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-2.5 font-sans text-slate-700">
+                      Kontribusi Rata-rata TP
                     </td>
                     <td className="px-4 py-2.5 text-slate-500">
                       {pctTP}% × {student.rataRataTp}
@@ -290,28 +313,13 @@ export function StudentSummaryDrawer({
                   </tr>
                   <tr>
                     <td className="px-4 py-2.5 font-sans text-slate-700">
-                      Nilai Gabungan Sebelum Tier
+                      Nilai Rapot Sebelum Batas Min–Maks
                     </td>
                     <td className="px-4 py-2.5 text-slate-500 font-sans">
                       Pembulatan bilangan bulat
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                      {student.nilaiGabunganSebelumTier}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 font-sans text-slate-700">
-                      Jaminan Tier Kehadiran
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-500 font-sans">
-                      {student.tierLabel}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-medium text-teal-700">
-                      {student.tierLabel === 'Hadir Penuh (100%)'
-                        ? `${config.minNilaiHadirPenuh}–100`
-                        : student.tierLabel === 'Pernah Absen (Sakit/Izin)'
-                        ? `${config.minNilaiIzinSakit}–${config.maxNilaiIzinSakit}`
-                        : `${config.nilaiMinimalKosongNol}–${config.maxNilaiDenganAlpa}`}
+                      {student.nilaiRapotSebelumClamp}
                     </td>
                   </tr>
                   <tr className="bg-teal-50/60">
@@ -319,7 +327,7 @@ export function StudentSummaryDrawer({
                       Nilai Rapot Akhir
                     </td>
                     <td className="px-4 py-3 text-slate-600 font-sans">
-                      Bulat tanpa desimal (min kosong/0 = {config.nilaiMinimalKosongNol})
+                      Batas Rapot {config.minNilaiRapot}–{config.maxNilaiRapot} (bulat tanpa desimal)
                     </td>
                     <td className="px-4 py-3 text-right text-base font-bold text-teal-800">
                       {student.nilaiRapot}

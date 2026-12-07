@@ -17,7 +17,11 @@ import type {
   GitHubUser,
   JenisKelamin,
 } from './src/types/grading';
-import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from './src/utils/formulaEngine';
+import {
+  computeStudentReport,
+  DEFAULT_FORMULA_CONFIG,
+  normalizeFormulaConfig,
+} from './src/utils/formulaEngine';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.resolve(DATA_DIR, 'school-db.json');
@@ -198,7 +202,7 @@ function normalizeScore(val: unknown, minVal = 40): number {
   if (trimmed === '' || trimmed === '-') return minVal;
   const num = Number(trimmed);
   if (!Number.isFinite(num) || num <= 0) return minVal;
-  return Math.min(100, Math.max(minVal, Math.round(num)));
+  return Math.min(100, Math.round(num));
 }
 
 function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
@@ -206,22 +210,16 @@ function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
 
   if (
     !db.formulaConfig ||
-    db.formulaConfig.minNilaiHadirPenuh === undefined ||
-    db.formulaConfig.nilaiMinimalKosongNol === undefined
+    db.formulaConfig.maxNilaiKehadiran === undefined ||
+    db.formulaConfig.bobotKehadiranKomponen === undefined ||
+    db.formulaConfig.bobotNilaiAsliKomponen === undefined ||
+    db.formulaConfig.bobotHadir === undefined ||
+    db.formulaConfig.nilaiMinimalKosongNol === undefined ||
+    db.formulaConfig.minNilaiRapot === undefined ||
+    db.formulaConfig.maxNilaiRapot === undefined
   ) {
     const prev = (db.formulaConfig || {}) as Partial<FormulaConfig>;
-    db.formulaConfig = {
-      ...DEFAULT_FORMULA_CONFIG,
-      hariEfektif: prev.hariEfektif || DEFAULT_FORMULA_CONFIG.hariEfektif,
-      bobotTP: prev.bobotTP ?? DEFAULT_FORMULA_CONFIG.bobotTP,
-      bobotSAS: prev.bobotSAS ?? DEFAULT_FORMULA_CONFIG.bobotSAS,
-      penaltiAlpaPerHari:
-        prev.penaltiAlpaPerHari ?? DEFAULT_FORMULA_CONFIG.penaltiAlpaPerHari,
-      schoolMeta: {
-        ...DEFAULT_FORMULA_CONFIG.schoolMeta,
-        ...(prev.schoolMeta || {}),
-      },
-    };
+    db.formulaConfig = normalizeFormulaConfig(prev, DEFAULT_FORMULA_CONFIG);
     migrated = true;
   }
 
@@ -805,48 +803,7 @@ async function startServer() {
     const db = ensureDb();
     const incoming = req.body as Partial<FormulaConfig>;
 
-    const minKosong = Math.max(
-      1,
-      Math.min(75, Math.round(Number(incoming.nilaiMinimalKosongNol ?? db.formulaConfig.nilaiMinimalKosongNol ?? 40)))
-    );
-    const minHadirPenuh = Math.max(
-      minKosong + 2,
-      Math.min(100, Math.round(Number(incoming.minNilaiHadirPenuh ?? db.formulaConfig.minNilaiHadirPenuh ?? 86)))
-    );
-    const maxIzinSakit = Math.min(
-      minHadirPenuh - 1,
-      Math.max(minKosong + 1, Math.round(Number(incoming.maxNilaiIzinSakit ?? db.formulaConfig.maxNilaiIzinSakit ?? 85)))
-    );
-    const minIzinSakit = Math.min(
-      maxIzinSakit,
-      Math.max(minKosong + 1, Math.round(Number(incoming.minNilaiIzinSakit ?? db.formulaConfig.minNilaiIzinSakit ?? 75)))
-    );
-    const maxDenganAlpa = Math.min(
-      minIzinSakit - 1,
-      Math.max(minKosong, Math.round(Number(incoming.maxNilaiDenganAlpa ?? db.formulaConfig.maxNilaiDenganAlpa ?? 74)))
-    );
-
-    db.formulaConfig = {
-      hariEfektif: Math.max(
-        1,
-        normalizeCount(incoming.hariEfektif ?? db.formulaConfig.hariEfektif)
-      ),
-      bobotTP: Math.max(0, Math.round(Number(incoming.bobotTP ?? db.formulaConfig.bobotTP))),
-      bobotSAS: Math.max(0, Math.round(Number(incoming.bobotSAS ?? db.formulaConfig.bobotSAS))),
-      nilaiMinimalKosongNol: minKosong,
-      minNilaiHadirPenuh: minHadirPenuh,
-      minNilaiIzinSakit: minIzinSakit,
-      maxNilaiIzinSakit: maxIzinSakit,
-      maxNilaiDenganAlpa: maxDenganAlpa,
-      penaltiAlpaPerHari: Math.max(
-        0,
-        Math.round(Number(incoming.penaltiAlpaPerHari ?? db.formulaConfig.penaltiAlpaPerHari ?? 1))
-      ),
-      schoolMeta: {
-        ...db.formulaConfig.schoolMeta,
-        ...(incoming.schoolMeta || {}),
-      },
-    };
+    db.formulaConfig = normalizeFormulaConfig(incoming, db.formulaConfig);
     saveDb(db);
     return res.json(buildStateResponse(db));
   });

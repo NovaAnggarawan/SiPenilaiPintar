@@ -53,7 +53,7 @@ function toScoreMin40(val: unknown, minVal = 40): number {
   if (val === null || val === undefined) return minVal;
   if (typeof val === 'number') {
     if (!Number.isFinite(val) || val <= 0) return minVal;
-    return Math.min(100, Math.max(minVal, Math.round(val)));
+    return Math.min(100, Math.round(val));
   }
   const trimmed = String(val).trim();
   if (trimmed === '' || trimmed === '-') return minVal;
@@ -61,7 +61,7 @@ function toScoreMin40(val: unknown, minVal = 40): number {
   if (!cleaned) return minVal;
   const parsed = Number(cleaned);
   if (!Number.isFinite(parsed) || parsed <= 0) return minVal;
-  return Math.min(100, Math.max(minVal, Math.round(parsed)));
+  return Math.min(100, Math.round(parsed));
 }
 
 function toNumber(val: unknown, fallback = 0): number {

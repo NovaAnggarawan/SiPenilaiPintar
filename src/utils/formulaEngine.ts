@@ -11,11 +11,15 @@ export const DEFAULT_FORMULA_CONFIG: FormulaConfig = {
   bobotTP: 60,
   bobotSAS: 40,
   nilaiMinimalKosongNol: 40,
-  minNilaiHadirPenuh: 86,
-  minNilaiIzinSakit: 75,
-  maxNilaiIzinSakit: 85,
-  maxNilaiDenganAlpa: 74,
-  penaltiAlpaPerHari: 1,
+  minNilaiRapot: 40,
+  maxNilaiRapot: 100,
+  maxNilaiKehadiran: 90,
+  bobotKehadiranKomponen: 30,
+  bobotNilaiAsliKomponen: 70,
+  bobotHadir: 1,
+  bobotSakit: 0.8,
+  bobotIzin: 0.7,
+  bobotAlpa: 0.5,
   schoolMeta: {
     namaSekolah: 'SMA Negeri 1 Nusantara',
     mataPelajaran: 'Matematika Wajib',
@@ -30,6 +34,84 @@ export function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
 }
 
+export function normalizeFormulaConfig(
+  incoming: Partial<FormulaConfig>,
+  base: FormulaConfig = DEFAULT_FORMULA_CONFIG
+): FormulaConfig {
+  const maxRapotRaw = Number(incoming.maxNilaiRapot ?? base.maxNilaiRapot ?? 100);
+  const maxNilaiRapot = clamp(
+    Number.isFinite(maxRapotRaw) ? Math.round(maxRapotRaw) : 100,
+    1,
+    100
+  );
+
+  const minRapotRaw = Number(incoming.minNilaiRapot ?? base.minNilaiRapot ?? 40);
+  const minNilaiRapot = clamp(
+    Number.isFinite(minRapotRaw) ? Math.round(minRapotRaw) : 40,
+    0,
+    maxNilaiRapot
+  );
+
+  const minKosongRaw = Number(
+    incoming.nilaiMinimalKosongNol ?? base.nilaiMinimalKosongNol ?? 40
+  );
+  const nilaiMinimalKosongNol = clamp(
+    Number.isFinite(minKosongRaw) ? Math.round(minKosongRaw) : 40,
+    1,
+    75
+  );
+
+  const hariRaw = Number(incoming.hariEfektif ?? base.hariEfektif ?? 120);
+  const bobotTpRaw = Number(incoming.bobotTP ?? base.bobotTP ?? 60);
+  const bobotSasRaw = Number(incoming.bobotSAS ?? base.bobotSAS ?? 40);
+  const maxKehadiranRaw = Number(
+    incoming.maxNilaiKehadiran ?? base.maxNilaiKehadiran ?? 90
+  );
+  const bobotKehadiranRaw = Number(
+    incoming.bobotKehadiranKomponen ?? base.bobotKehadiranKomponen ?? 30
+  );
+  const bobotAsliRaw = Number(
+    incoming.bobotNilaiAsliKomponen ?? base.bobotNilaiAsliKomponen ?? 70
+  );
+
+  const parseWeight = (val: unknown, fallback: number): number => {
+    const n = Number(val);
+    return Number.isFinite(n) ? clamp(Math.round(n * 100) / 100, 0, 2) : fallback;
+  };
+
+  return {
+    hariEfektif: Math.max(1, Number.isFinite(hariRaw) ? Math.round(hariRaw) : 120),
+    bobotTP: clamp(Number.isFinite(bobotTpRaw) ? Math.round(bobotTpRaw) : 60, 0, 100),
+    bobotSAS: clamp(Number.isFinite(bobotSasRaw) ? Math.round(bobotSasRaw) : 40, 0, 100),
+    nilaiMinimalKosongNol,
+    minNilaiRapot,
+    maxNilaiRapot,
+    maxNilaiKehadiran: clamp(
+      Number.isFinite(maxKehadiranRaw) ? Math.round(maxKehadiranRaw) : 90,
+      1,
+      100
+    ),
+    bobotKehadiranKomponen: clamp(
+      Number.isFinite(bobotKehadiranRaw) ? Math.round(bobotKehadiranRaw) : 30,
+      0,
+      100
+    ),
+    bobotNilaiAsliKomponen: clamp(
+      Number.isFinite(bobotAsliRaw) ? Math.round(bobotAsliRaw) : 70,
+      0,
+      100
+    ),
+    bobotHadir: parseWeight(incoming.bobotHadir, base.bobotHadir ?? 1),
+    bobotSakit: parseWeight(incoming.bobotSakit, base.bobotSakit ?? 0.8),
+    bobotIzin: parseWeight(incoming.bobotIzin, base.bobotIzin ?? 0.7),
+    bobotAlpa: parseWeight(incoming.bobotAlpa, base.bobotAlpa ?? 0.5),
+    schoolMeta: {
+      ...base.schoolMeta,
+      ...(incoming.schoolMeta || {}),
+    },
+  };
+}
+
 /**
  * Jika nilai kosong (null/undefined/NaN) atau <= 0, otomatis isi dengan nilaiMinimalKosongNol (default 40).
  */
@@ -37,17 +119,47 @@ export function resolveMin40(val: number | null | undefined, minVal = 40): numbe
   if (val === null || val === undefined || !Number.isFinite(val) || val <= 0) {
     return minVal;
   }
-  return clamp(Math.round(val), minVal, 100);
+  return clamp(Math.round(val), 1, 100);
 }
 
 /**
- * Rata-rata per TP setelah nilai Praktek & Formatif dikalikan rasio kehadiran, dibulatkan ke bilangan bulat.
+ * Hitung Nilai Kehadiran:
+ * (((H * 1) + (S * 0.8) + (I * 0.7) + (A * 0.5)) / TotalPertemuan) * MaxNilaiKehadiran (default 90)
+ */
+export function calcAttendanceScoreRaw(
+  totalKehadiran: number,
+  sakit: number,
+  izin: number,
+  alpa: number,
+  config: FormulaConfig
+): number {
+  const totalPertemuan = Math.max(1, config.hariEfektif);
+  const h = Math.max(0, totalKehadiran);
+  const s = Math.max(0, sakit);
+  const i = Math.max(0, izin);
+  const a = Math.max(0, alpa);
+
+  const weightedSum =
+    h * config.bobotHadir +
+    s * config.bobotSakit +
+    i * config.bobotIzin +
+    a * config.bobotAlpa;
+
+  return clamp((weightedSum / totalPertemuan) * config.maxNilaiKehadiran, 0, config.maxNilaiKehadiran);
+}
+
+/**
+ * Hitung Praktek & Formatif per TP:
+ * Nilai Akhir = (Nilai Kehadiran × 30%) + (Nilai Asli × 70%), lalu dirata-ratakan bulat.
  */
 export function calcTpAvgWithAttendance(
   praktek: number | null | undefined,
   formatif: number | null | undefined,
-  rasioKehadiran: number,
-  minVal = 40
+  nilaiKehadiranRaw: number,
+  config: Pick<
+    FormulaConfig,
+    'nilaiMinimalKosongNol' | 'bobotKehadiranKomponen' | 'bobotNilaiAsliKomponen'
+  >
 ): {
   praktekResolved: number;
   formatifResolved: number;
@@ -55,11 +167,19 @@ export function calcTpAvgWithAttendance(
   formatifHadir: number;
   rataTp: number;
 } {
+  const minVal = config.nilaiMinimalKosongNol ?? 40;
   const praktekResolved = resolveMin40(praktek, minVal);
   const formatifResolved = resolveMin40(formatif, minVal);
 
-  const praktekHadir = Math.round(praktekResolved * rasioKehadiran);
-  const formatifHadir = Math.round(formatifResolved * rasioKehadiran);
+  const totalCompWeight = Math.max(
+    1,
+    config.bobotKehadiranKomponen + config.bobotNilaiAsliKomponen
+  );
+  const wHad = config.bobotKehadiranKomponen / totalCompWeight;
+  const wAsl = config.bobotNilaiAsliKomponen / totalCompWeight;
+
+  const praktekHadir = Math.round(nilaiKehadiranRaw * wHad + praktekResolved * wAsl);
+  const formatifHadir = Math.round(nilaiKehadiranRaw * wHad + formatifResolved * wAsl);
   const rataTp = Math.round((praktekHadir + formatifHadir) / 2);
 
   return {
@@ -71,13 +191,23 @@ export function calcTpAvgWithAttendance(
   };
 }
 
+/**
+ * Tingkat ketercapaian antar TP 1..4 menggunakan:
+ * Skor TP_i = (Rata2 TP_i + Nilai SAS) / 2 (bulat)
+ */
 export function computeTpAchievement(
   tp1: number,
   tp2: number,
   tp3: number,
-  tp4: number
+  tp4: number,
+  nilaiSas: number
 ): TpAchievementResult {
-  const scores = [tp1, tp2, tp3, tp4];
+  const scores: [number, number, number, number] = [
+    Math.round((tp1 + nilaiSas) / 2),
+    Math.round((tp2 + nilaiSas) / 2),
+    Math.round((tp3 + nilaiSas) / 2),
+    Math.round((tp4 + nilaiSas) / 2),
+  ];
   const labels = ['TP 1', 'TP 2', 'TP 3', 'TP 4'];
   const minScore = Math.min(...scores);
   const maxScore = Math.max(...scores);
@@ -102,6 +232,7 @@ export function computeTpAchievement(
   return {
     minScore,
     maxScore,
+    scores,
     statuses: statuses as [TpStatus, TpStatus, TpStatus, TpStatus],
     lowestLabels,
     highestLabels,
@@ -115,19 +246,35 @@ export function computeStudentReport(
   config: FormulaConfig,
   index: number
 ): ComputedStudentReport {
-  const hariEfektif = Math.max(1, config.hariEfektif);
+  const safeConfig = normalizeFormulaConfig(config);
+  const hariEfektif = safeConfig.hariEfektif;
   const totalKehadiranClamped = clamp(student.totalKehadiran, 0, hariEfektif);
   const rasioKehadiran = totalKehadiranClamped / hariEfektif;
   const persentaseKehadiran = Math.round(rasioKehadiran * 100);
 
-  const minVal = config.nilaiMinimalKosongNol ?? 40;
+  const nilaiKehadiranRaw = calcAttendanceScoreRaw(
+    totalKehadiranClamped,
+    student.sakit,
+    student.izin,
+    student.alpa,
+    safeConfig
+  );
+  const nilaiKehadiran = Math.round(nilaiKehadiranRaw);
+
+  const minVal = safeConfig.nilaiMinimalKosongNol;
   const sasResolved = resolveMin40(student.nilaiSas, minVal);
 
-  // Perkalian Praktek & Formatif dengan rasio kehadiran
-  const t1 = calcTpAvgWithAttendance(student.tp1Praktek, student.tp1Formatif, rasioKehadiran, minVal);
-  const t2 = calcTpAvgWithAttendance(student.tp2Praktek, student.tp2Formatif, rasioKehadiran, minVal);
-  const t3 = calcTpAvgWithAttendance(student.tp3Praktek, student.tp3Formatif, rasioKehadiran, minVal);
-  const t4 = calcTpAvgWithAttendance(student.tp4Praktek, student.tp4Formatif, rasioKehadiran, minVal);
+  // Pembobotan Praktek & Formatif = (Nilai Kehadiran × 30%) + (Nilai Asli × 70%)
+  const t1 = calcTpAvgWithAttendance(student.tp1Praktek, student.tp1Formatif, nilaiKehadiranRaw, safeConfig);
+  const t2 = calcTpAvgWithAttendance(student.tp2Praktek, student.tp2Formatif, nilaiKehadiranRaw, safeConfig);
+  const t3 = calcTpAvgWithAttendance(student.tp3Praktek, student.tp3Formatif, nilaiKehadiranRaw, safeConfig);
+  const t4 = calcTpAvgWithAttendance(student.tp4Praktek, student.tp4Formatif, nilaiKehadiranRaw, safeConfig);
+
+  const tp1Raw = Math.round((t1.praktekResolved + t1.formatifResolved) / 2);
+  const tp2Raw = Math.round((t2.praktekResolved + t2.formatifResolved) / 2);
+  const tp3Raw = Math.round((t3.praktekResolved + t3.formatifResolved) / 2);
+  const tp4Raw = Math.round((t4.praktekResolved + t4.formatifResolved) / 2);
+  const rataRataTpRaw = Math.round((tp1Raw + tp2Raw + tp3Raw + tp4Raw) / 4);
 
   const tp1 = t1.rataTp;
   const tp2 = t2.rataTp;
@@ -136,7 +283,7 @@ export function computeStudentReport(
 
   const rataRataTp = Math.round((tp1 + tp2 + tp3 + tp4) / 4);
 
-  // Nilai akademik murni (sebelum dikalikan faktor kehadiran) sebagai pembanding
+  // Nilai akademik murni (sebelum faktor kehadiran) sebagai pembanding
   const rawTpAvg = Math.round(
     (t1.praktekResolved +
       t1.formatifResolved +
@@ -148,24 +295,21 @@ export function computeStudentReport(
       t4.formatifResolved) /
       8
   );
-  const totalAcademicWeight = Math.max(1, config.bobotTP + config.bobotSAS);
-  const wTP = config.bobotTP / totalAcademicWeight;
-  const wSAS = config.bobotSAS / totalAcademicWeight;
+  const totalAcademicWeight = Math.max(1, safeConfig.bobotTP + safeConfig.bobotSAS);
+  const wTP = safeConfig.bobotTP / totalAcademicWeight;
+  const wSAS = safeConfig.bobotSAS / totalAcademicWeight;
 
   const nilaiAkademikMurni = Math.round(rawTpAvg * wTP + sasResolved * wSAS);
 
   const kontribusiTP = Math.round(rataRataTp * wTP);
   const kontribusiSAS = Math.round(sasResolved * wSAS);
-  const nilaiGabunganSebelumTier = clamp(
-    Math.round(rataRataTp * wTP + sasResolved * wSAS),
-    0,
-    100
+  const nilaiRapotSebelumClamp = Math.round(rataRataTp * wTP + sasResolved * wSAS);
+
+  // Nilai Rapot Akhir = (Rata2 Keseluruhan TP × 60%) + (Nilai SAS × 40%), dibatasi [minNilaiRapot .. maxNilaiRapot]
+  const nilaiRapot = Math.round(
+    clamp(nilaiRapotSebelumClamp, safeConfig.minNilaiRapot, safeConfig.maxNilaiRapot)
   );
 
-  // Penjaminan Hierarki Kehadiran:
-  // 1) Hadir Penuh (100% hadir, 0 Alpa, 0 Izin/Sakit) => selalu >= minNilaiHadirPenuh (86..100)
-  // 2) Pernah Tidak Hadir tanpa Alpa (<100% hadir, 0 Alpa) => [minNilaiIzinSakit..maxNilaiIzinSakit] (75..85)
-  // 3) Ada Alpa (>=1) => [40..maxNilaiDenganAlpa] (40..74), dikurangi penalti per hari alpa
   const isFullAttendance =
     totalKehadiranClamped >= hariEfektif &&
     student.alpa === 0 &&
@@ -174,37 +318,16 @@ export function computeStudentReport(
 
   let tierLabel: ComputedStudentReport['tierLabel'] = 'Pernah Absen (Sakit/Izin)';
   let kategoriKehadiran: ComputedStudentReport['kategoriKehadiran'] = 'Baik';
-  let nilaiRapot: number;
-
-  // Normalisasi posisi nilai gabungan dari skala [minVal..100] ke [0..1]
-  const scaleSpan = Math.max(1, 100 - minVal);
-  const normalizedPos = clamp((nilaiGabunganSebelumTier - minVal) / scaleSpan, 0, 1);
-
   if (isFullAttendance) {
     tierLabel = 'Hadir Penuh (100%)';
     kategoriKehadiran = 'Sangat Rajin';
-    const minFull = config.minNilaiHadirPenuh ?? 86;
-    nilaiRapot = Math.round(minFull + normalizedPos * (100 - minFull));
-  } else if (student.alpa === 0) {
-    tierLabel = 'Pernah Absen (Sakit/Izin)';
-    kategoriKehadiran = 'Baik';
-    const minTier2 = config.minNilaiIzinSakit ?? 75;
-    const maxTier2 = Math.min((config.minNilaiHadirPenuh ?? 86) - 1, config.maxNilaiIzinSakit ?? 85);
-    // Kombinasikan nilai terkonversi dengan rasio kehadiran agar yang lebih jarang absen juga lebih tinggi
-    const attendanceWeightedPos = clamp(normalizedPos * 0.75 + rasioKehadiran * 0.25, 0, 1);
-    nilaiRapot = Math.round(minTier2 + attendanceWeightedPos * Math.max(0, maxTier2 - minTier2));
-  } else {
+  } else if (student.alpa > 0) {
     tierLabel = 'Ada Alpa';
     kategoriKehadiran = 'Perlu Perhatian';
-    const maxTier3 = Math.min((config.minNilaiIzinSakit ?? 75) - 1, config.maxNilaiDenganAlpa ?? 74);
-    const minTier3 = minVal;
-    const baseTier3 = minTier3 + normalizedPos * Math.max(0, maxTier3 - minTier3);
-    const penalty = student.alpa * (config.penaltiAlpaPerHari ?? 1);
-    nilaiRapot = Math.round(clamp(baseTier3 - penalty, minTier3, maxTier3));
   }
 
   const selisihKonversi = nilaiRapot - nilaiAkademikMurni;
-  const ketercapaianTp = computeTpAchievement(tp1, tp2, tp3, tp4);
+  const ketercapaianTp = computeTpAchievement(tp1, tp2, tp3, tp4, sasResolved);
 
   return {
     ...student,
@@ -220,6 +343,7 @@ export function computeStudentReport(
     no: index + 1,
     rasioKehadiran,
     persentaseKehadiran,
+    nilaiKehadiran,
     tp1PraktekHadir: t1.praktekHadir,
     tp1FormatifHadir: t1.formatifHadir,
     tp2PraktekHadir: t2.praktekHadir,
@@ -228,6 +352,11 @@ export function computeStudentReport(
     tp3FormatifHadir: t3.formatifHadir,
     tp4PraktekHadir: t4.praktekHadir,
     tp4FormatifHadir: t4.formatifHadir,
+    tp1Raw,
+    tp2Raw,
+    tp3Raw,
+    tp4Raw,
+    rataRataTpRaw,
     tp1,
     tp2,
     tp3,
@@ -236,7 +365,7 @@ export function computeStudentReport(
     nilaiAkademikMurni,
     kontribusiTP,
     kontribusiSAS,
-    nilaiGabunganSebelumTier,
+    nilaiRapotSebelumClamp,
     nilaiRapot,
     selisihKonversi,
     tierLabel,

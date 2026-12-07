@@ -14,7 +14,6 @@ import type {
   ComputedStudentReport,
   FormulaConfig,
 } from '../types/grading';
-import { calcTpAvgWithAttendance } from '../utils/formulaEngine';
 import { exportToExcel, exportToPdf } from '../utils/reportExporters';
 
 export interface StudentGradePatch {
@@ -60,6 +59,7 @@ export function LedgerDashboardView({
   const [genderFilter, setGenderFilter] = useState<'ALL' | 'L' | 'P'>('ALL');
   const [attendanceTier, setAttendanceTier] = useState<string>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('no');
+  const [tpDisplayMode, setTpDisplayMode] = useState<'uploaded' | 'adjusted'>('uploaded');
   const [syncing, setSyncing] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -302,17 +302,17 @@ export function LedgerDashboardView({
             <span className="text-xs text-slate-600">Alpa</span>
           </div>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            Hadir Penuh ≥ {formulaConfig.minNilaiHadirPenuh} &gt; Izin {formulaConfig.minNilaiIzinSakit}–{formulaConfig.maxNilaiIzinSakit} &gt; Alpa ≤ {formulaConfig.maxNilaiDenganAlpa}
+            Skor Hadir Maks {formulaConfig.maxNilaiKehadiran} · Porsi {formulaConfig.bobotKehadiranKomponen}% Hadir + {formulaConfig.bobotNilaiAsliKomponen}% Asli
           </p>
         </div>
 
         <div className="p-5">
           <p className="text-xs font-medium text-slate-500">Formula Pembobotan Aktif</p>
           <p className="mt-2 text-sm font-semibold font-mono-num text-slate-900">
-            {formulaConfig.bobotTP}% TP (× Hadir) · {formulaConfig.bobotSAS}% SAS
+            {formulaConfig.bobotTP}% Rata2 TP · {formulaConfig.bobotSAS}% SAS
           </p>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            Kosong/0 = {formulaConfig.nilaiMinimalKosongNol} · Bulat ·{' '}
+            Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong/0 = {formulaConfig.nilaiMinimalKosongNol} ·{' '}
             <button
               type="button"
               onClick={() => onNavigateTab('formula')}
@@ -474,14 +474,43 @@ export function LedgerDashboardView({
           </div>
         </div>
 
-        {/* Informasi Aturan Perhitungan Otomatis */}
-        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        {/* Informasi Aturan Perhitungan Otomatis & Mode Tampilan TP */}
+        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
           <span>
-            Kolom <span className="font-semibold text-slate-800">Praktek &amp; Formatif</span> menampilkan hasil kali rasio kehadiran (kosong/0 otomatis = <span className="font-mono-num font-semibold text-slate-800">{formulaConfig.nilaiMinimalKosongNol}</span>). Semua nilai dibulatkan ke bilangan bulat.
+            {tpDisplayMode === 'uploaded' ? (
+              <>
+                Kolom TP menampilkan <span className="font-semibold text-slate-800">nilai upload asli</span> tanpa diubah. Kolom <span className="font-semibold text-slate-800">TP × Hadir</span> memadukan {formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + {formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli.
+              </>
+            ) : (
+              <>
+                Kolom TP menampilkan hasil rumus <span className="font-semibold text-slate-800">{formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + {formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli</span> (Praktek, Formatif, Rata2 bulat).
+              </>
+            )}
           </span>
-          <span className="font-mono-num text-[11px] text-slate-500">
-            Klik ikon Edit untuk mengubah nilai awal siswa
-          </span>
+          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTpDisplayMode('uploaded')}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${
+                tpDisplayMode === 'uploaded'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Nilai Upload Asli
+            </button>
+            <button
+              type="button"
+              onClick={() => setTpDisplayMode('adjusted')}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${
+                tpDisplayMode === 'adjusted'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Hasil ({formulaConfig.bobotKehadiranKomponen}%+{formulaConfig.bobotNilaiAsliKomponen}%)
+            </button>
+          </div>
         </div>
 
         {filteredReports.length === 0 ? (
@@ -551,13 +580,22 @@ export function LedgerDashboardView({
                     colSpan={12}
                     className="px-2 py-1.5 text-center font-semibold border-b border-r border-slate-200 bg-slate-100/80"
                   >
-                    NILAI PER TP 1-4 (PRAKTEK &amp; FORMATIF × KEHADIRAN, RATA2 BULAT)
+                    {tpDisplayMode === 'uploaded'
+                      ? 'NILAI PER TP 1-4 (NILAI UPLOAD ASLI, RATA2 BULAT)'
+                      : `NILAI PER TP 1-4 (${formulaConfig.bobotKehadiranKomponen}% KEHADIRAN + ${formulaConfig.bobotNilaiAsliKomponen}% ASLI, RATA2 BULAT)`}
                   </th>
                   <th
                     rowSpan={3}
                     className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
                   >
                     RATA2 TP
+                  </th>
+                  <th
+                    rowSpan={3}
+                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap bg-slate-100/70"
+                    title={`Rata-rata TP hasil ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
+                  >
+                    TP × HADIR
                   </th>
                   <th
                     rowSpan={3}
@@ -574,8 +612,9 @@ export function LedgerDashboardView({
                   <th
                     colSpan={4}
                     className="px-2 py-1.5 text-center font-semibold border-b border-r border-slate-200 bg-slate-100/80 whitespace-nowrap"
+                    title="Dihitung dari (Rata2 TP + Nilai SAS) / 2"
                   >
-                    TINGKAT KETERCAPAIAN TP (R / T)
+                    KETERCAPAIAN TP ((TP+SAS)/2)
                   </th>
                   <th
                     rowSpan={3}
@@ -673,7 +712,8 @@ export function LedgerDashboardView({
                       fRaw: r.tp1Formatif,
                       pHadir: r.tp1PraktekHadir,
                       fHadir: r.tp1FormatifHadir,
-                      avgVal: r.tp1,
+                      rawAvg: r.tp1Raw,
+                      adjAvg: r.tp1,
                       altBg: '',
                     },
                     {
@@ -684,7 +724,8 @@ export function LedgerDashboardView({
                       fRaw: r.tp2Formatif,
                       pHadir: r.tp2PraktekHadir,
                       fHadir: r.tp2FormatifHadir,
-                      avgVal: r.tp2,
+                      rawAvg: r.tp2Raw,
+                      adjAvg: r.tp2,
                       altBg: 'bg-slate-50/60',
                     },
                     {
@@ -695,7 +736,8 @@ export function LedgerDashboardView({
                       fRaw: r.tp3Formatif,
                       pHadir: r.tp3PraktekHadir,
                       fHadir: r.tp3FormatifHadir,
-                      avgVal: r.tp3,
+                      rawAvg: r.tp3Raw,
+                      adjAvg: r.tp3,
                       altBg: '',
                     },
                     {
@@ -706,7 +748,8 @@ export function LedgerDashboardView({
                       fRaw: r.tp4Formatif,
                       pHadir: r.tp4PraktekHadir,
                       fHadir: r.tp4FormatifHadir,
-                      avgVal: r.tp4,
+                      rawAvg: r.tp4Raw,
+                      adjAvg: r.tp4,
                       altBg: 'bg-slate-50/60',
                     },
                   ];
@@ -740,7 +783,10 @@ export function LedgerDashboardView({
                       <td className="px-2 py-2 text-center font-mono-num text-slate-700 border-r border-slate-100">
                         {r.jenisKelamin}
                       </td>
-                      <td className="px-2.5 py-2 text-right font-mono-num border-r border-slate-100 whitespace-nowrap">
+                      <td
+                        className="px-2.5 py-2 text-right font-mono-num border-r border-slate-100 whitespace-nowrap"
+                        title={`H:${r.totalKehadiran} S:${r.sakit} I:${r.izin} A:${r.alpa} -> Skor Kehadiran: ${r.nilaiKehadiran}/${formulaConfig.maxNilaiKehadiran}`}
+                      >
                         <span className="font-semibold text-slate-900">
                           {r.totalKehadiran}/{formulaConfig.hariEfektif}
                         </span>{' '}
@@ -753,26 +799,31 @@ export function LedgerDashboardView({
                               : 'text-amber-700 font-medium'
                           }`}
                         >
-                          ({r.persentaseKehadiran}%)
+                          (Skor {r.nilaiKehadiran})
                         </span>
                       </td>
 
-                      {/* TP 1..4: Praktek & Formatif × Kehadiran, Rata2 Bulat */}
+                      {/* TP 1..4 */}
                       {tpPairs.map((tp) => {
                         const liveAvg = isEditing
-                          ? calcTpAvgWithAttendance(
-                              editScores[tp.pKey],
-                              editScores[tp.fKey],
-                              r.rasioKehadiran,
-                              formulaConfig.nilaiMinimalKosongNol ?? 40
-                            ).rataTp
-                          : tp.avgVal;
+                          ? Math.round(
+                              ((editScores[tp.pKey] <= 0
+                                ? formulaConfig.nilaiMinimalKosongNol ?? 40
+                                : editScores[tp.pKey]) +
+                                (editScores[tp.fKey] <= 0
+                                  ? formulaConfig.nilaiMinimalKosongNol ?? 40
+                                  : editScores[tp.fKey])) /
+                                2
+                            )
+                          : tpDisplayMode === 'uploaded'
+                          ? tp.rawAvg
+                          : tp.adjAvg;
 
                         return (
                           <Fragment key={`${r.id}-tp-${tp.num}`}>
                             <td
-                              className={`px-2 py-2 text-right font-mono-num text-slate-600 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Nilai awal: ${tp.pRaw} × ${r.persentaseKehadiran}% hadir = ${tp.pHadir}`}
+                              className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
+                              title={`Upload: ${tp.pRaw} · Setelah (${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli): ${tp.pHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -788,13 +839,15 @@ export function LedgerDashboardView({
                                   }
                                   className="w-11 px-1 py-0.5 text-right border border-teal-600 rounded"
                                 />
+                              ) : tpDisplayMode === 'uploaded' ? (
+                                tp.pRaw
                               ) : (
                                 tp.pHadir
                               )}
                             </td>
                             <td
-                              className={`px-2 py-2 text-right font-mono-num text-slate-600 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Nilai awal: ${tp.fRaw} × ${r.persentaseKehadiran}% hadir = ${tp.fHadir}`}
+                              className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
+                              title={`Upload: ${tp.fRaw} · Setelah (${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli): ${tp.fHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -810,6 +863,8 @@ export function LedgerDashboardView({
                                   }
                                   className="w-11 px-1 py-0.5 text-right border border-teal-600 rounded"
                                 />
+                              ) : tpDisplayMode === 'uploaded' ? (
+                                tp.fRaw
                               ) : (
                                 tp.fHadir
                               )}
@@ -823,8 +878,16 @@ export function LedgerDashboardView({
                         );
                       })}
 
-                      {/* RATA2 TP */}
+                      {/* RATA2 TP (Asli Upload) */}
                       <td className="px-2.5 py-2 text-right font-mono-num font-semibold text-slate-800 border-r border-slate-100">
+                        {r.rataRataTpRaw}
+                      </td>
+
+                      {/* TP × HADIR */}
+                      <td
+                        className="px-2.5 py-2 text-right font-mono-num font-medium text-slate-700 bg-slate-50/70 border-r border-slate-100"
+                        title={`Rata-rata TP setelah ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran (${r.nilaiKehadiran}) + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
+                      >
                         {r.rataRataTp}
                       </td>
 
@@ -877,13 +940,9 @@ export function LedgerDashboardView({
                               ? 'bg-rose-50/70 text-rose-700'
                               : 'text-slate-300 font-normal'
                           }`}
-                          title={
-                            st === 'T'
-                              ? `TP ${tpIdx + 1}: Tertinggi (T)`
-                              : st === 'R'
-                              ? `TP ${tpIdx + 1}: Terendah (R)`
-                              : `TP ${tpIdx + 1}: Menengah`
-                          }
+                          title={`TP ${tpIdx + 1}: (Rata2 TP + SAS) / 2 = ${r.ketercapaianTp.scores[tpIdx]} · ${
+                            st === 'T' ? 'Tertinggi (T)' : st === 'R' ? 'Terendah (R)' : 'Menengah'
+                          }`}
                         >
                           {st}
                         </td>

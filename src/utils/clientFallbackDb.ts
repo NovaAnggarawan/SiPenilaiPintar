@@ -13,7 +13,7 @@ import type {
   UploadMatchDiagnostic,
 } from '../types/grading';
 import type { ParsedGradeRow } from './fileParsers';
-import { DEFAULT_FORMULA_CONFIG } from './formulaEngine';
+import { DEFAULT_FORMULA_CONFIG, normalizeFormulaConfig } from './formulaEngine';
 
 const STORAGE_KEY = 'sinilai_hadir_vercel_db_v1';
 
@@ -30,7 +30,7 @@ function normalizeScore(val: unknown, minVal = 40): number {
   if (trimmed === '' || trimmed === '-') return minVal;
   const num = Number(trimmed);
   if (!Number.isFinite(num) || num <= 0) return minVal;
-  return Math.min(100, Math.max(minVal, Math.round(num)));
+  return Math.min(100, Math.round(num));
 }
 
 function normalizeCount(val: unknown): number {
@@ -55,8 +55,22 @@ function loadLocalDb(): SchoolDatabaseSchema {
       if (
         Array.isArray(parsed.attendanceMaster) &&
         Array.isArray(parsed.gradeEntries) &&
-        parsed.formulaConfig?.minNilaiHadirPenuh !== undefined
+        parsed.formulaConfig
       ) {
+        if (
+          parsed.formulaConfig.maxNilaiKehadiran === undefined ||
+          parsed.formulaConfig.bobotKehadiranKomponen === undefined ||
+          parsed.formulaConfig.bobotNilaiAsliKomponen === undefined ||
+          parsed.formulaConfig.bobotHadir === undefined ||
+          parsed.formulaConfig.minNilaiRapot === undefined ||
+          parsed.formulaConfig.maxNilaiRapot === undefined
+        ) {
+          parsed.formulaConfig = normalizeFormulaConfig(
+            parsed.formulaConfig,
+            DEFAULT_FORMULA_CONFIG
+          );
+          saveLocalDb(parsed);
+        }
         return parsed;
       }
     }
@@ -99,40 +113,7 @@ export const localFallbackApi = {
 
   saveFormula(incoming: FormulaConfig): AppStateResponse {
     const db = loadLocalDb();
-    const minKosong = Math.max(
-      1,
-      Math.min(75, Math.round(Number(incoming.nilaiMinimalKosongNol ?? 40)))
-    );
-    const minHadirPenuh = Math.max(
-      minKosong + 2,
-      Math.min(100, Math.round(Number(incoming.minNilaiHadirPenuh ?? 86)))
-    );
-    const maxIzinSakit = Math.min(
-      minHadirPenuh - 1,
-      Math.max(minKosong + 1, Math.round(Number(incoming.maxNilaiIzinSakit ?? 85)))
-    );
-    const minIzinSakit = Math.min(
-      maxIzinSakit,
-      Math.max(minKosong + 1, Math.round(Number(incoming.minNilaiIzinSakit ?? 75)))
-    );
-    const maxDenganAlpa = Math.min(
-      minIzinSakit - 1,
-      Math.max(minKosong, Math.round(Number(incoming.maxNilaiDenganAlpa ?? 74)))
-    );
-
-    db.formulaConfig = {
-      ...DEFAULT_FORMULA_CONFIG,
-      ...incoming,
-      hariEfektif: Math.max(1, normalizeCount(incoming.hariEfektif)),
-      bobotTP: Math.max(0, Math.round(Number(incoming.bobotTP))),
-      bobotSAS: Math.max(0, Math.round(Number(incoming.bobotSAS))),
-      nilaiMinimalKosongNol: minKosong,
-      minNilaiHadirPenuh: minHadirPenuh,
-      minNilaiIzinSakit: minIzinSakit,
-      maxNilaiIzinSakit: maxIzinSakit,
-      maxNilaiDenganAlpa: maxDenganAlpa,
-      penaltiAlpaPerHari: Math.max(0, Math.round(Number(incoming.penaltiAlpaPerHari ?? 1))),
-    };
+    db.formulaConfig = normalizeFormulaConfig(incoming, db.formulaConfig);
     saveLocalDb(db);
     return buildResponse(db);
   },

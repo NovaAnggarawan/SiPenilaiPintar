@@ -490,6 +490,7 @@ export function GradeUploadView({
                   <th className="text-right font-medium px-2.5 py-2.5">TP 3</th>
                   <th className="text-right font-medium px-2.5 py-2.5">TP 4</th>
                   <th className="text-right font-medium px-3 py-2.5">RATA2 TP</th>
+                  <th className="text-right font-medium px-3 py-2.5">TP × HADIR</th>
                   <th className="text-right font-medium px-3 py-2.5">SAS</th>
                   <th className="text-right font-medium px-4 py-2.5">EST. RAPOT</th>
                 </tr>
@@ -551,18 +552,21 @@ export function GradeUploadView({
                         {totalHadir}/{formulaConfig.hariEfektif}
                       </td>
                       <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp1}
+                        {preview.tp1Raw}
                       </td>
                       <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp2}
+                        {preview.tp2Raw}
                       </td>
                       <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp3}
+                        {preview.tp3Raw}
                       </td>
                       <td className="px-2.5 py-2.5 text-right text-slate-700">
-                        {preview.tp4}
+                        {preview.tp4Raw}
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-800 font-semibold">
+                        {preview.rataRataTpRaw}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-slate-600">
                         {preview.rataRataTp}
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-700">

@@ -39,21 +39,26 @@ export interface SchoolMeta {
 }
 
 export interface FormulaConfig {
-  hariEfektif: number;
-  bobotTP: number; // %
-  bobotSAS: number; // %
+  hariEfektif: number; // Total Pertemuan (default 120)
+  bobotTP: number; // % Bobot Rata-rata Keseluruhan TP pada Nilai Rapot (default 60)
+  bobotSAS: number; // % Bobot Nilai SAS pada Nilai Rapot (default 40)
   nilaiMinimalKosongNol: number; // default 40 jika nilai kosong atau 0
-  minNilaiHadirPenuh: number; // batas bawah Tier 1 (100% hadir, 0 absen), default 86
-  minNilaiIzinSakit: number; // batas bawah Tier 2 (pernah izin/sakit, 0 alpa), default 75
-  maxNilaiIzinSakit: number; // batas atas Tier 2, default 85
-  maxNilaiDenganAlpa: number; // batas atas Tier 3 (ada alpa >= 1), default 74
-  penaltiAlpaPerHari: number; // pengurangan poin per hari alpa di Tier 3
+  minNilaiRapot: number; // batas minimal nilai rapot akhir (default 40)
+  maxNilaiRapot: number; // batas maksimal nilai rapot akhir (default 100)
+  maxNilaiKehadiran: number; // nilai maksimal kehadiran (default 90)
+  bobotKehadiranKomponen: number; // % porsi nilai kehadiran ke Praktek & Formatif (default 30)
+  bobotNilaiAsliKomponen: number; // % porsi nilai asli ke Praktek & Formatif (default 70)
+  bobotHadir: number; // pengali H (default 1)
+  bobotSakit: number; // pengali S (default 0.8)
+  bobotIzin: number; // pengali I (default 0.7)
+  bobotAlpa: number; // pengali A (default 0.5)
   schoolMeta: SchoolMeta;
 }
 
 export interface TpAchievementResult {
   minScore: number;
   maxScore: number;
+  scores: [number, number, number, number]; // (Rata2 TP_i + SAS) / 2 (bulat)
   statuses: [TpStatus, TpStatus, TpStatus, TpStatus]; // TP1..TP4
   lowestLabels: string[];
   highestLabels: string[];
@@ -65,7 +70,8 @@ export interface ComputedStudentReport extends StudentRecord {
   no: number;
   rasioKehadiran: number; // 0..1
   persentaseKehadiran: number; // bilangan bulat 0..100
-  // Praktek & Formatif setelah diisi min 40 (jika kosong/0) dan dikalikan kehadiran
+  nilaiKehadiran: number; // bilangan bulat dari (((H*1)+(S*0.8)+(I*0.7)+(A*0.5))/Total)*90
+  // Praktek & Formatif setelah pembobotan (30% Nilai Kehadiran + 70% Nilai Asli)
   tp1PraktekHadir: number;
   tp1FormatifHadir: number;
   tp2PraktekHadir: number;
@@ -74,7 +80,13 @@ export interface ComputedStudentReport extends StudentRecord {
   tp3FormatifHadir: number;
   tp4PraktekHadir: number;
   tp4FormatifHadir: number;
-  // Rata-rata TP 1..4 (bilangan bulat)
+  // Rata-rata TP 1..4 asli hasil upload (tidak berubah)
+  tp1Raw: number;
+  tp2Raw: number;
+  tp3Raw: number;
+  tp4Raw: number;
+  rataRataTpRaw: number;
+  // Rata-rata TP 1..4 setelah pembobotan kehadiran (bilangan bulat)
   tp1: number;
   tp2: number;
   tp3: number;
@@ -83,7 +95,7 @@ export interface ComputedStudentReport extends StudentRecord {
   nilaiAkademikMurni: number; // bilangan bulat sebelum faktor kehadiran
   kontribusiTP: number;
   kontribusiSAS: number;
-  nilaiGabunganSebelumTier: number;
+  nilaiRapotSebelumClamp: number;
   nilaiRapot: number; // selalu bilangan bulat (tanpa titik maupun koma)
   selisihKonversi: number; // nilaiRapot - nilaiAkademikMurni (bilangan bulat)
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
