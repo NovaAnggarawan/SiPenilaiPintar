@@ -318,6 +318,7 @@ export function calcTpAvgWithAttendance(
 /**
  * Tingkat ketercapaian antar TP 1..4 menggunakan:
  * Skor TP_i = (Rata2 TP_i + Nilai SAS) / 2 (bulat)
+ * Menampilkan tepat 1 T (Tertinggi) dan 1 R (Terendah) saja; 2 kolom lainnya dikosongkan.
  */
 export function computeTpAchievement(
   tp1: number,
@@ -326,6 +327,7 @@ export function computeTpAchievement(
   tp4: number,
   nilaiSas: number
 ): TpAchievementResult {
+  const tpValues = [tp1, tp2, tp3, tp4];
   const scores: [number, number, number, number] = [
     Math.round((tp1 + nilaiSas) / 2),
     Math.round((tp2 + nilaiSas) / 2),
@@ -336,28 +338,45 @@ export function computeTpAchievement(
   const minScore = Math.min(...scores);
   const maxScore = Math.max(...scores);
 
-  const statuses: TpStatus[] = scores.map((score) => {
-    if (minScore === maxScore) return 'T';
-    if (score === minScore) return 'R';
-    if (score === maxScore) return 'T';
-    return '-';
-  });
+  // Pilih tepat 1 indeks tertinggi (T)
+  let highestIdx = 0;
+  for (let i = 1; i < 4; i++) {
+    if (
+      scores[i] > scores[highestIdx] ||
+      (scores[i] === scores[highestIdx] && tpValues[i] > tpValues[highestIdx])
+    ) {
+      highestIdx = i;
+    }
+  }
 
-  const lowestLabels = labels.filter((_, idx) => scores[idx] === minScore);
-  const highestLabels = labels.filter((_, idx) => scores[idx] === maxScore);
+  // Pilih tepat 1 indeks terendah (R), berbeda dari highestIdx
+  let lowestIdx = highestIdx === 0 ? 1 : 0;
+  for (let i = 0; i < 4; i++) {
+    if (i === highestIdx) continue;
+    if (
+      scores[i] < scores[lowestIdx] ||
+      (scores[i] === scores[lowestIdx] && tpValues[i] < tpValues[lowestIdx]) ||
+      (scores[i] === scores[lowestIdx] && tpValues[i] === tpValues[lowestIdx] && i > lowestIdx)
+    ) {
+      lowestIdx = i;
+    }
+  }
 
-  const summaryText =
-    minScore === maxScore
-      ? `T: Semua TP (${maxScore})`
-      : `T: ${highestLabels.join(', ')} (${maxScore}) · R: ${lowestLabels.join(', ')} (${minScore})`;
+  const statuses: [TpStatus, TpStatus, TpStatus, TpStatus] = ['', '', '', ''];
+  statuses[highestIdx] = 'T';
+  statuses[lowestIdx] = 'R';
 
-  const compactCode = statuses.join(' · ');
+  const lowestLabels = [labels[lowestIdx]];
+  const highestLabels = [labels[highestIdx]];
+
+  const summaryText = `T: ${labels[highestIdx]} (${scores[highestIdx]}) · R: ${labels[lowestIdx]} (${scores[lowestIdx]})`;
+  const compactCode = `${labels[highestIdx]}:T · ${labels[lowestIdx]}:R`;
 
   return {
     minScore,
     maxScore,
     scores,
-    statuses: statuses as [TpStatus, TpStatus, TpStatus, TpStatus],
+    statuses,
     lowestLabels,
     highestLabels,
     summaryText,

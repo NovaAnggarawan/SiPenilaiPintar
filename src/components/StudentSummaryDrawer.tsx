@@ -247,7 +247,7 @@ export function StudentSummaryDrawer({
                             ? 'T (Tertinggi)'
                             : tp.status === 'R'
                             ? 'R (Terendah)'
-                            : '-'}
+                            : ''}
                         </span>
                       </td>
                     </tr>

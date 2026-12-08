@@ -1,6 +1,6 @@
 export type JenisKelamin = 'L' | 'P';
 
-export type TpStatus = 'T' | 'R' | '-';
+export type TpStatus = 'T' | 'R' | '';
 
 export interface StudentRecord {
   id: string;

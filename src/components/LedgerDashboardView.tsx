@@ -1069,7 +1069,7 @@ export function LedgerDashboardView({
                         </span>
                       </td>
 
-                      {/* TINGKAT KETERCAPAIAN TP (TP 1, TP 2, TP 3, TP 4 -> R / T) */}
+                      {/* TINGKAT KETERCAPAIAN TP (TP 1, TP 2, TP 3, TP 4 -> 1 R & 1 T saja) */}
                       {r.ketercapaianTp.statuses.map((st, tpIdx) => (
                         <td
                           key={`ket-${tpIdx}`}
@@ -1080,8 +1080,8 @@ export function LedgerDashboardView({
                               ? 'bg-rose-50/70 text-rose-700'
                               : 'text-slate-300 font-normal'
                           }`}
-                          title={`TP ${tpIdx + 1}: (Rata2 TP + SAS) / 2 = ${r.ketercapaianTp.scores[tpIdx]} · ${
-                            st === 'T' ? 'Tertinggi (T)' : st === 'R' ? 'Terendah (R)' : 'Menengah'
+                          title={`TP ${tpIdx + 1}: (Rata2 TP + SAS) / 2 = ${r.ketercapaianTp.scores[tpIdx]}${
+                            st === 'T' ? ' · Tertinggi (T)' : st === 'R' ? ' · Terendah (R)' : ''
                           }`}
                         >
                           {st}

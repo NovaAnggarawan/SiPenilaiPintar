@@ -475,7 +475,7 @@ export function exportSingleStudentPdf(
       ? 'T (Tertinggi)'
       : status === 'R'
       ? 'R (Terendah)'
-      : '-';
+      : '';
 
   autoTable(doc, {
     startY: afterBioY + 6,
