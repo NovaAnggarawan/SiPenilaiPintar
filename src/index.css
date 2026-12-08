@@ -17,21 +17,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .hide-x-scrollbar {
-    overflow-x: auto;
-  }
-
-  .hide-x-scrollbar::-webkit-scrollbar:horizontal {
-    display: none;
-    height: 0;
-  }
-
-  @supports (-moz-appearance: none) {
-    .hide-x-scrollbar {
-      overflow-x: hidden;
-    }
-  }
-
   .sticky-x-bar {
     scrollbar-width: auto;
     scrollbar-color: #94a3b8 #f1f5f9;

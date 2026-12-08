@@ -83,6 +83,7 @@ export function LedgerDashboardView({
   const bottomScrollRef = useRef<HTMLDivElement | null>(null);
   const bottomSpacerRef = useRef<HTMLDivElement | null>(null);
   const syncingScrollRef = useRef<'table' | 'bottom' | null>(null);
+  const touchStartRef = useRef<{ x: number; left: number } | null>(null);
   const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
 
   const availableClasses = useMemo(() => {
@@ -242,6 +243,29 @@ export function LedgerDashboardView({
         bottomEl.scrollLeft = nextLeft;
       }
     }
+  }
+
+  function handleTableTouchStart(e: React.TouchEvent<HTMLDivElement>) {
+    const tableEl = tableScrollRef.current;
+    if (!tableEl || e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      left: tableEl.scrollLeft,
+    };
+  }
+
+  function handleTableTouchMove(e: React.TouchEvent<HTMLDivElement>) {
+    const tableEl = tableScrollRef.current;
+    const bottomEl = bottomScrollRef.current;
+    const start = touchStartRef.current;
+    if (!tableEl || !bottomEl || !start || e.touches.length !== 1) return;
+    const dx = start.x - e.touches[0].clientX;
+    const nextLeft = Math.max(
+      0,
+      Math.min(tableEl.scrollWidth - tableEl.clientWidth, start.left + dx)
+    );
+    tableEl.scrollLeft = nextLeft;
+    bottomEl.scrollLeft = nextLeft;
   }
 
   async function saveInlineEdit(id: string) {
@@ -609,7 +633,9 @@ export function LedgerDashboardView({
               ref={tableScrollRef}
               onScroll={handleTableScroll}
               onWheel={handleTableWheel}
-              className="overflow-y-auto hide-x-scrollbar max-h-[68vh] relative"
+              onTouchStart={handleTableTouchStart}
+              onTouchMove={handleTableTouchMove}
+              className="overflow-y-auto overflow-x-hidden max-h-[68vh] relative"
             >
               <table className="w-full text-[11px] border-separate border-spacing-0">
               <thead className="sticky top-0 z-20 bg-slate-50 text-slate-700 [&_th]:border-b [&_th]:border-slate-200">
