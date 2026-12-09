@@ -209,6 +209,8 @@ export function LocalHistoryView({
                         ? 'Versi 4: Asli × Bobot Kehadiran'
                         : item.gradingVersion === 'tp80_absen20'
                         ? 'Versi 5: TP 80% + Absen 20%'
+                        : item.gradingVersion === 'v6_tp50_sas30_absen20'
+                        ? 'Versi 6: TP 50% + SAS 30% + Hadir 20%'
                         : 'Versi 1: Pembobotan Kehadiran'}
                     </span>
                   </div>

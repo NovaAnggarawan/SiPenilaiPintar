@@ -165,7 +165,8 @@ export const localFallbackApi = {
         v === 'weighted' ||
         v === 'attendance_rank' ||
         v === 'raw_weighted' ||
-        v === 'tp80_absen20'
+        v === 'tp80_absen20' ||
+        v === 'v6_tp50_sas30_absen20'
       ) {
         return v;
       }
@@ -368,7 +369,8 @@ export const localFallbackApi = {
       obj.gradingVersion === 'weighted' ||
       obj.gradingVersion === 'attendance_rank' ||
       obj.gradingVersion === 'raw_weighted' ||
-      obj.gradingVersion === 'tp80_absen20'
+      obj.gradingVersion === 'tp80_absen20' ||
+      obj.gradingVersion === 'v6_tp50_sas30_absen20'
         ? obj.gradingVersion
         : undefined;
     if (restoredVersion) {

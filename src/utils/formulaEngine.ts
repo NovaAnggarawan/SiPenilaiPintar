@@ -908,6 +908,155 @@ export function deductFormatifPoints(params: {
   return { praktek: p, formatif: f, ...state, deducted };
 }
 
+/**
+ * Penyesuaian komponen Versi 6:
+ * Nilai Rapot = (Rata2 TP × 50%) + (Nilai SAS × 30%) + (Nilai Kehadiran × 20%).
+ * Ketika nilai melebihi batas maksimal (atau saat penyesuaian kelas sejumlah `unitsToDeduct`),
+ * kurangi penilaian yang nilainya paling tinggi dari ke-3 komponen tersebut (Rata2 TP, SAS, Nilai Kehadiran).
+ */
+export function adjustV6ComponentsForMaxRapot(params: {
+  praktek: [number, number, number, number];
+  formatif: [number, number, number, number];
+  sas: number;
+  kehadiran: number;
+  maxNilaiRapot?: number;
+  unitsToDeduct?: number;
+  minRapotFloor?: number;
+}): {
+  praktek: [number, number, number, number];
+  formatif: [number, number, number, number];
+  tps: [number, number, number, number];
+  rataTp: number;
+  sas: number;
+  kehadiran: number;
+  rapotUnclamped: number;
+  unitsDeducted: number;
+} {
+  const { praktek, formatif, sas, kehadiran, maxNilaiRapot, unitsToDeduct, minRapotFloor } = params;
+  const p: [number, number, number, number] = [
+    clamp(Math.round(praktek[0]), 0, 100),
+    clamp(Math.round(praktek[1]), 0, 100),
+    clamp(Math.round(praktek[2]), 0, 100),
+    clamp(Math.round(praktek[3]), 0, 100),
+  ];
+  const f: [number, number, number, number] = [
+    clamp(Math.round(formatif[0]), 0, 100),
+    clamp(Math.round(formatif[1]), 0, 100),
+    clamp(Math.round(formatif[2]), 0, 100),
+    clamp(Math.round(formatif[3]), 0, 100),
+  ];
+  let sasCur = clamp(Math.round(sas), 0, 100);
+  let hadirCur = clamp(Math.round(kehadiran), 0, 100);
+
+  const evalState = () => {
+    const tps: [number, number, number, number] = [
+      Math.round((p[0] + f[0]) / 2),
+      Math.round((p[1] + f[1]) / 2),
+      Math.round((p[2] + f[2]) / 2),
+      Math.round((p[3] + f[3]) / 2),
+    ];
+    const rataTp = Math.round((tps[0] + tps[1] + tps[2] + tps[3]) / 4);
+    const rapotUnclamped = Math.round(rataTp * 0.5 + sasCur * 0.3 + hadirCur * 0.2);
+    return { tps, rataTp, rapotUnclamped };
+  };
+
+  let state = evalState();
+  let unitsDeducted = 0;
+
+  const decrementRataTpByOne = (): boolean => {
+    const startRata = state.rataTp;
+    if (startRata <= 0) return false;
+    const allSlots: { kind: 'p' | 'f'; tpIdx: 0 | 1 | 2 | 3 }[] = [
+      { kind: 'p', tpIdx: 0 },
+      { kind: 'f', tpIdx: 0 },
+      { kind: 'p', tpIdx: 1 },
+      { kind: 'f', tpIdx: 1 },
+      { kind: 'p', tpIdx: 2 },
+      { kind: 'f', tpIdx: 2 },
+      { kind: 'p', tpIdx: 3 },
+      { kind: 'f', tpIdx: 3 },
+    ];
+    const getSlotVal = (s: { kind: 'p' | 'f'; tpIdx: 0 | 1 | 2 | 3 }) =>
+      s.kind === 'p' ? p[s.tpIdx] : f[s.tpIdx];
+
+    let guard = 0;
+    while (state.rataTp >= startRata && guard < 16) {
+      guard += 1;
+      const positiveSlots = allSlots.filter((s) => getSlotVal(s) > 0);
+      if (positiveSlots.length === 0) break;
+      const maxSlotVal = Math.max(...positiveSlots.map(getSlotVal));
+      const candidates = positiveSlots
+        .filter((s) => getSlotVal(s) === maxSlotVal)
+        .sort((a, b) => {
+          const dropsA = (p[a.tpIdx] + f[a.tpIdx]) % 2 === 1 ? 1 : 0;
+          const dropsB = (p[b.tpIdx] + f[b.tpIdx]) % 2 === 1 ? 1 : 0;
+          if (dropsB !== dropsA) return dropsB - dropsA;
+          return state.tps[b.tpIdx] - state.tps[a.tpIdx];
+        });
+      let changed = false;
+      for (const slot of candidates) {
+        if (state.rataTp < startRata) break;
+        if (slot.kind === 'p' && p[slot.tpIdx] > 0) {
+          p[slot.tpIdx] -= 1;
+          changed = true;
+          state = evalState();
+        } else if (slot.kind === 'f' && f[slot.tpIdx] > 0) {
+          f[slot.tpIdx] -= 1;
+          changed = true;
+          state = evalState();
+        }
+      }
+      if (!changed) break;
+    }
+    return state.rataTp < startRata;
+  };
+
+  const shouldContinue = () => {
+    if (unitsToDeduct !== undefined) {
+      return (
+        unitsDeducted < unitsToDeduct &&
+        (minRapotFloor === undefined || state.rapotUnclamped > minRapotFloor)
+      );
+    }
+    return maxNilaiRapot !== undefined && state.rapotUnclamped > maxNilaiRapot;
+  };
+
+  while (shouldContinue()) {
+    const maxComp = Math.max(state.rataTp, sasCur, hadirCur);
+    if (maxComp <= 0) break;
+
+    let changedInRound = false;
+    if (state.rataTp === maxComp && shouldContinue()) {
+      if (decrementRataTpByOne()) {
+        unitsDeducted += 1;
+        changedInRound = true;
+      }
+    }
+    if (sasCur === maxComp && sasCur > 0 && shouldContinue()) {
+      sasCur -= 1;
+      unitsDeducted += 1;
+      changedInRound = true;
+      state = evalState();
+    }
+    if (hadirCur === maxComp && hadirCur > 0 && shouldContinue()) {
+      hadirCur -= 1;
+      unitsDeducted += 1;
+      changedInRound = true;
+      state = evalState();
+    }
+    if (!changedInRound) break;
+  }
+
+  return {
+    praktek: p,
+    formatif: f,
+    ...state,
+    sas: sasCur,
+    kehadiran: hadirCur,
+    unitsDeducted,
+  };
+}
+
 export function computeStudentReport(
   student: StudentRecord,
   config: FormulaConfig,
@@ -1196,6 +1345,54 @@ export function computeStudentReport(
   );
   const ketercapaianTpV5 = computeTpAchievement(tp1V5, tp2V5, tp3V5, tp4V5, nilaiSasV5);
 
+  // Versi 6: Semua nilai asli + nilai kehadiran,
+  // Rapot = (Rata2 TP × 50%) + (Nilai SAS × 30%) + (Nilai Kehadiran × 20%), dibatasi [minNilaiRapot .. maxNilaiRapot].
+  // Jika melebihi maxNilaiRapot, kurangi nilai tertinggi di antara 3 penilaian tersebut (Rata2 TP, SAS, Nilai Kehadiran).
+  const praktekPreCapV6: [number, number, number, number] = [
+    t1.praktekResolved,
+    t2.praktekResolved,
+    t3.praktekResolved,
+    t4.praktekResolved,
+  ];
+  const formatifPreCapV6: [number, number, number, number] = [
+    t1.formatifResolved,
+    t2.formatifResolved,
+    t3.formatifResolved,
+    t4.formatifResolved,
+  ];
+  const sasPreCapV6 = nilaiSasAsli;
+  const kehadiranPreCapV6 = nilaiKehadiran;
+  const cappedV6 = adjustV6ComponentsForMaxRapot({
+    praktek: praktekPreCapV6,
+    formatif: formatifPreCapV6,
+    sas: sasPreCapV6,
+    kehadiran: kehadiranPreCapV6,
+    maxNilaiRapot: safeConfig.maxNilaiRapot,
+  });
+  const p1V6 = cappedV6.praktek[0];
+  const p2V6 = cappedV6.praktek[1];
+  const p3V6 = cappedV6.praktek[2];
+  const p4V6 = cappedV6.praktek[3];
+  const f1V6 = cappedV6.formatif[0];
+  const f2V6 = cappedV6.formatif[1];
+  const f3V6 = cappedV6.formatif[2];
+  const f4V6 = cappedV6.formatif[3];
+  const tp1V6 = cappedV6.tps[0];
+  const tp2V6 = cappedV6.tps[1];
+  const tp3V6 = cappedV6.tps[2];
+  const tp4V6 = cappedV6.tps[3];
+  const rataTpV6 = cappedV6.rataTp;
+  const nilaiSasV6 = cappedV6.sas;
+  const nilaiKehadiranV6 = cappedV6.kehadiran;
+  const kontribusiTpV6 = Math.round(rataTpV6 * 0.5);
+  const kontribusiSasV6 = Math.round(nilaiSasV6 * 0.3);
+  const kontribusiKehadiranV6 = Math.round(nilaiKehadiranV6 * 0.2);
+  const rapotV6Unclamped = cappedV6.rapotUnclamped;
+  const rapotV6 = Math.round(
+    clamp(rapotV6Unclamped, safeConfig.minNilaiRapot, safeConfig.maxNilaiRapot)
+  );
+  const ketercapaianTpV6 = computeTpAchievement(tp1V6, tp2V6, tp3V6, tp4V6, nilaiSasV6);
+
   return {
     ...student,
     tp1Praktek: t1.praktekResolved,
@@ -1310,15 +1507,41 @@ export function computeStudentReport(
     nilaiRapotV5: rapotV5,
     selisihV5: rapotV5 - nilaiRapotAsli,
     ketercapaianTpV5,
+    tp1PraktekV6: p1V6,
+    tp1FormatifV6: f1V6,
+    tp2PraktekV6: p2V6,
+    tp2FormatifV6: f2V6,
+    tp3PraktekV6: p3V6,
+    tp3FormatifV6: f3V6,
+    tp4PraktekV6: p4V6,
+    tp4FormatifV6: f4V6,
+    tp1V6,
+    tp2V6,
+    tp3V6,
+    tp4V6,
+    rataRataTpV6: rataTpV6,
+    nilaiSasV6,
+    nilaiKehadiranV6,
+    kontribusiTpV6,
+    kontribusiSasV6,
+    kontribusiKehadiranV6,
+    nilaiRapotV6SebelumClamp: rapotV6Unclamped,
+    nilaiRapotV6: rapotV6,
+    selisihV6: rapotV6 - nilaiRapotAsli,
+    ketercapaianTpV6,
     tierLabel,
     kategoriKehadiran,
     ketercapaianTp,
     praktekPreCapV1: [t1.praktekHadir, t2.praktekHadir, t3.praktekHadir, t4.praktekHadir],
     praktekPreCapV4: [p1RawWRaw, p2RawWRaw, p3RawWRaw, p4RawWRaw],
     praktekPreCapV5: [p1V5Raw, p2V5Raw, p3V5Raw, p4V5Raw],
+    praktekPreCapV6,
     formatifPreCapV1: [t1.formatifHadir, t2.formatifHadir, t3.formatifHadir, t4.formatifHadir],
     formatifPreCapV4: [f1RawWRaw, f2RawWRaw, f3RawWRaw, f4RawWRaw],
     formatifPreCapV5: [f1V5Raw, f2V5Raw, f3V5Raw, f4V5Raw],
+    formatifPreCapV6,
+    sasPreCapV6,
+    kehadiranPreCapV6,
     formatifCapDropV1:
       t1.praktekHadir +
       t2.praktekHadir +
@@ -1366,6 +1589,7 @@ export function computeStudentReport(
       f3V5Raw +
       f4V5Raw -
       (p1V5 + p2V5 + p3V5 + p4V5 + f1V5 + f2V5 + f3V5 + f4V5),
+    capDropV6: cappedV6.unitsDeducted,
   };
 }
 
@@ -2086,6 +2310,64 @@ export function computeAllStudentReports(
           r.nilaiSasV5
         );
         r.formatifCapDropV5 = adj.deducted;
+      }
+    }
+
+    // Versi 6
+    const maxDropV6 = Math.max(0, ...classReports.map((r) => r.capDropV6));
+    if (maxDropV6 > 0) {
+      for (const r of classReports) {
+        if (r.capDropV6 >= maxDropV6) continue;
+        const safeCfg = resolveEffectiveFormulaForClass(config, r.kelas).config;
+        let unitsV6 = maxDropV6;
+        if (safeCfg.modePembatasanRapotMaks === 'even_all_tp') {
+          const attDropV6 = Math.max(0, safeCfg.maxNilaiKehadiran - r.kehadiranPreCapV6);
+          const minFairDropV6 = Math.min(maxDropV6, 2);
+          unitsV6 = Math.max(
+            r.capDropV6,
+            Math.max(minFairDropV6, maxDropV6 - Math.round(attDropV6 * 0.25))
+          );
+        }
+        const adj = adjustV6ComponentsForMaxRapot({
+          praktek: r.praktekPreCapV6,
+          formatif: r.formatifPreCapV6,
+          sas: r.sasPreCapV6,
+          kehadiran: r.kehadiranPreCapV6,
+          unitsToDeduct: unitsV6,
+          minRapotFloor: safeCfg.minNilaiRapot,
+        });
+
+        r.tp1PraktekV6 = adj.praktek[0];
+        r.tp2PraktekV6 = adj.praktek[1];
+        r.tp3PraktekV6 = adj.praktek[2];
+        r.tp4PraktekV6 = adj.praktek[3];
+        r.tp1FormatifV6 = adj.formatif[0];
+        r.tp2FormatifV6 = adj.formatif[1];
+        r.tp3FormatifV6 = adj.formatif[2];
+        r.tp4FormatifV6 = adj.formatif[3];
+        r.tp1V6 = adj.tps[0];
+        r.tp2V6 = adj.tps[1];
+        r.tp3V6 = adj.tps[2];
+        r.tp4V6 = adj.tps[3];
+        r.rataRataTpV6 = adj.rataTp;
+        r.nilaiSasV6 = adj.sas;
+        r.nilaiKehadiranV6 = adj.kehadiran;
+        r.kontribusiTpV6 = Math.round(adj.rataTp * 0.5);
+        r.kontribusiSasV6 = Math.round(adj.sas * 0.3);
+        r.kontribusiKehadiranV6 = Math.round(adj.kehadiran * 0.2);
+        r.nilaiRapotV6SebelumClamp = adj.rapotUnclamped;
+        r.nilaiRapotV6 = Math.round(
+          clamp(adj.rapotUnclamped, safeCfg.minNilaiRapot, safeCfg.maxNilaiRapot)
+        );
+        r.selisihV6 = r.nilaiRapotV6 - r.nilaiRapotAsli;
+        r.ketercapaianTpV6 = computeTpAchievement(
+          r.tp1V6,
+          r.tp2V6,
+          r.tp3V6,
+          r.tp4V6,
+          r.nilaiSasV6
+        );
+        r.capDropV6 = adj.unitsDeducted;
       }
     }
     }

@@ -45,6 +45,7 @@ export function DashboardOverviewView({
   const isAutoRank = gradingVersion === 'attendance_rank';
   const isRawWeighted = gradingVersion === 'raw_weighted';
   const isTp80Absen20 = gradingVersion === 'tp80_absen20';
+  const isV6 = gradingVersion === 'v6_tp50_sas30_absen20';
   const [syncing, setSyncing] = useState(false);
 
   const getActiveRapot = (r: ComputedStudentReport) =>
@@ -56,6 +57,8 @@ export function DashboardOverviewView({
       ? r.nilaiRapotRawWeighted
       : isTp80Absen20
       ? r.nilaiRapotV5
+      : isV6
+      ? r.nilaiRapotV6
       : r.nilaiRapotAsli;
 
   const getActiveDiff = (r: ComputedStudentReport) =>
@@ -67,6 +70,8 @@ export function DashboardOverviewView({
       ? r.selisihRawWeighted
       : isTp80Absen20
       ? r.selisihV5
+      : isV6
+      ? r.selisihV6
       : 0;
 
   const availableClasses = useMemo(() => {
@@ -101,6 +106,8 @@ export function DashboardOverviewView({
           ? r.nilaiRapotRawWeighted
           : isTp80Absen20
           ? r.nilaiRapotV5
+          : isV6
+          ? r.nilaiRapotV6
           : r.nilaiRapotAsli),
       0
     );
@@ -122,7 +129,7 @@ export function DashboardOverviewView({
       izinSakitCount,
       alpaCount,
     };
-  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20]);
+  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20, isV6]);
 
   const classBreakdown = useMemo(() => {
     const map = new Map<string, ComputedStudentReport[]>();
@@ -153,6 +160,9 @@ export function DashboardOverviewView({
         const avgV5 = Math.round(
           list.reduce((sum, item) => sum + item.nilaiRapotV5, 0) / count
         );
+        const avgV6 = Math.round(
+          list.reduce((sum, item) => sum + item.nilaiRapotV6, 0) / count
+        );
         const alpaStudents = list.filter((item) => item.alpa > 0).length;
         return {
           kelas,
@@ -163,6 +173,7 @@ export function DashboardOverviewView({
           avgAuto,
           avgRawWeighted,
           avgV5,
+          avgV6,
           alpaStudents,
         };
       });
@@ -179,10 +190,12 @@ export function DashboardOverviewView({
         ? b.nilaiRapotRawWeighted - a.nilaiRapotRawWeighted
         : isTp80Absen20
         ? b.nilaiRapotV5 - a.nilaiRapotV5
+        : isV6
+        ? b.nilaiRapotV6 - a.nilaiRapotV6
         : b.nilaiRapotAsli - a.nilaiRapotAsli
     );
     return [...sortedByRapot.slice(0, 6), ...sortedByRapot.slice(-3)];
-  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20]);
+  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20, isV6]);
 
   async function handleSync() {
     setSyncing(true);
@@ -266,6 +279,8 @@ export function DashboardOverviewView({
               'Versi 4 aktif: Nilai semuanya asli (tanpa isi otomatis kosong/0), setiap TP (Praktek & Formatif) dikalikan bobot kehadirannya, nilai SAS & rumus rapot tetap sama.'}
             {isTp80Absen20 &&
               'Versi 5 aktif: Nilai asli TP (Praktek & Formatif) × 80% + Nilai Absen × 20%; Nilai Rapot = Rata2 TP keseluruhan × 60% + Nilai SAS × 40%.'}
+            {isV6 &&
+              'Versi 6 aktif: Semua nilai asli + Nilai Kehadiran; Nilai Rapot = (Rata2 TP × 50%) + (Nilai SAS × 30%) + (Nilai Kehadiran × 20%).'}
           </p>
         </div>
 
@@ -340,6 +355,17 @@ export function DashboardOverviewView({
             >
               Versi 5: TP 80% + Absen 20%
             </button>
+            <button
+              type="button"
+              onClick={() => onChangeGradingVersion('v6_tp50_sas30_absen20')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                isV6
+                  ? 'bg-violet-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              Versi 6: TP 50% + SAS 30% + Hadir 20%
+            </button>
           </div>
         </div>
       </div>
@@ -378,6 +404,8 @@ export function DashboardOverviewView({
               ? 'Rata-rata Nilai Rapot (Asli × Bobot Hadir)'
               : isTp80Absen20
               ? 'Rata-rata Nilai Rapot (80% TP + 20% Absen)'
+              : isV6
+              ? 'Rata-rata Nilai Rapot (50% TP + 30% SAS + 20% Hadir)'
               : 'Rata-rata Nilai Rapot (Asli Upload)'}
           </p>
           <div className="mt-2 flex items-baseline gap-2.5">
@@ -439,6 +467,8 @@ export function DashboardOverviewView({
               'Setiap Praktek & Formatif asli dikalikan bobot kehadiran (H/S/I/A)'}
             {isTp80Absen20 &&
               `Prk/Frm = (Asli × 80%) + (Nilai Absen Maks ${formulaConfig.maxNilaiKehadiran} × 20%)`}
+            {isV6 &&
+              `Nilai TP & SAS asli + Nilai Kehadiran (Maks ${formulaConfig.maxNilaiKehadiran}); jika > Maks Rapot, komponen tertinggi dikurangi`}
           </p>
         </div>
 
@@ -447,6 +477,8 @@ export function DashboardOverviewView({
           <p className="mt-2 text-sm font-semibold font-mono-num text-slate-900">
             {isTp80Absen20
               ? '60% Rata2 TP · 40% SAS'
+              : isV6
+              ? '50% TP · 30% SAS · 20% Hadir'
               : `${formulaConfig.bobotTP}% Rata2 TP · ${formulaConfig.bobotSAS}% SAS`}
           </p>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
@@ -465,6 +497,10 @@ export function DashboardOverviewView({
             ) : isTp80Absen20 ? (
               <>
                 Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · 0→{formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.minNilaiNaikRendah}–{formulaConfig.maxNilaiDiBawahBatas} · 80% Asli + 20% Absen · 60% TP + 40% SAS{' '}
+              </>
+            ) : isV6 ? (
+              <>
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · 50% Rata2 TP Asli + 30% SAS Asli + 20% Kehadiran · Batas maks kurangi komponen tertinggi{' '}
               </>
             ) : (
               <>
@@ -540,6 +576,7 @@ export function DashboardOverviewView({
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Otomatis 100% (V3)</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Asli × Hadir (V4)</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata 80/20 (V5)</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata 50/30/20 (V6)</th>
                       <th className="px-5 py-2.5 text-right font-semibold">Aksi</th>
                     </tr>
                   </thead>
@@ -549,6 +586,7 @@ export function DashboardOverviewView({
                       const diffV3 = cls.avgAuto - cls.avgAsli;
                       const diffV4 = cls.avgRawWeighted - cls.avgAsli;
                       const diffV5 = cls.avgV5 - cls.avgAsli;
+                      const diffV6 = cls.avgV6 - cls.avgAsli;
                       return (
                         <tr key={cls.kelas} className="hover:bg-slate-50 transition-colors">
                           <td className="px-5 py-3 font-semibold text-slate-900">
@@ -606,6 +644,16 @@ export function DashboardOverviewView({
                               ({diffV5 >= 0 ? `+${diffV5}` : diffV5})
                             </span>
                           </td>
+                          <td className="px-4 py-3 text-right font-mono-num font-bold text-violet-900">
+                            {cls.avgV6}{' '}
+                            <span
+                              className={`text-[11px] font-medium ${
+                                diffV6 >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              ({diffV6 >= 0 ? `+${diffV6}` : diffV6})
+                            </span>
+                          </td>
                           <td className="px-5 py-3 text-right">
                             <button
                               type="button"
@@ -641,6 +689,8 @@ export function DashboardOverviewView({
                       ? 'Visualisasi Nilai Asli × Bobot Kehadiran: Nilai Asli vs Versi 4'
                       : isTp80Absen20
                       ? 'Visualisasi Nilai Versi 5: (80% Asli TP + 20% Absen) & Rapot (60% TP + 40% SAS)'
+                      : isV6
+                      ? 'Visualisasi Nilai Versi 6: (50% Rata2 TP + 30% SAS + 20% Nilai Kehadiran)'
                       : 'Ringkasan Nilai Rapot Versi 2 Asli Upload (Tanpa Pembobotan Kehadiran)'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -652,6 +702,8 @@ export function DashboardOverviewView({
                       ? 'Setiap TP (Praktek & Formatif) asli dikalikan bobot kehadirannya; nilai SAS & rumus rapot tetap sama.'
                       : isTp80Absen20
                       ? 'Nilai TP = (Nilai Asli × 80%) + (Nilai Absen × 20%), lalu Nilai Rapot = (Rata2 TP × 60%) + (SAS × 40%).'
+                      : isV6
+                      ? 'Nilai Rapot = (Rata2 TP Asli × 50%) + (SAS Asli × 30%) + (Nilai Kehadiran × 20%); jika melebihi batas maksimal, komponen tertinggi dikurangi.'
                       : 'Menampilkan nilai rapot murni dari Praktek, Formatif, dan SAS yang diupload.'}
                   </p>
                 </div>
@@ -670,6 +722,8 @@ export function DashboardOverviewView({
                             ? 'bg-amber-600'
                             : isTp80Absen20
                             ? 'bg-sky-700'
+                            : isV6
+                            ? 'bg-violet-700'
                             : 'bg-teal-700'
                         }`}
                       />
@@ -679,6 +733,8 @@ export function DashboardOverviewView({
                         ? 'Nilai Rapot Versi 4 (Asli × Bobot Hadir)'
                         : isTp80Absen20
                         ? 'Nilai Rapot Versi 5 (80% TP + 20% Absen)'
+                        : isV6
+                        ? 'Nilai Rapot Versi 6 (50% TP + 30% SAS + 20% Hadir)'
                         : 'Nilai Rapot (Pembobotan Hadir)'}
                     </span>
                   )}
@@ -743,6 +799,8 @@ export function DashboardOverviewView({
                                     ? 'bg-amber-600'
                                     : isTp80Absen20
                                     ? 'bg-sky-700'
+                                    : isV6
+                                    ? 'bg-violet-700'
                                     : activeDiff >= 0
                                     ? 'bg-teal-700'
                                     : 'bg-rose-600'

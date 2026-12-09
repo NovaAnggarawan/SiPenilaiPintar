@@ -26,6 +26,7 @@ export function StudentSummaryDrawer({
   const isAutoRank = gradingVersion === 'attendance_rank';
   const isRawWeighted = gradingVersion === 'raw_weighted';
   const isTp80Absen20 = gradingVersion === 'tp80_absen20';
+  const isV6 = gradingVersion === 'v6_tp50_sas30_absen20';
   const activeKet = isWeighted
     ? student.ketercapaianTp
     : isAutoRank
@@ -34,6 +35,8 @@ export function StudentSummaryDrawer({
     ? student.ketercapaianTpRawWeighted
     : isTp80Absen20
     ? student.ketercapaianTpV5
+    : isV6
+    ? student.ketercapaianTpV6
     : student.ketercapaianTpAsli;
   const { config: classConfig, hasOverride } = resolveEffectiveFormulaForClass(
     config,
@@ -51,6 +54,8 @@ export function StudentSummaryDrawer({
         ? student.tp1PraktekRawWeighted
         : isTp80Absen20
         ? student.tp1PraktekV5
+        : isV6
+        ? student.tp1PraktekV6
         : student.tp1PraktekHadir,
       formatifAkhir: isAutoRank
         ? student.tp1FormatifAuto
@@ -58,6 +63,8 @@ export function StudentSummaryDrawer({
         ? student.tp1FormatifRawWeighted
         : isTp80Absen20
         ? student.tp1FormatifV5
+        : isV6
+        ? student.tp1FormatifV6
         : student.tp1FormatifHadir,
       score: isWeighted
         ? student.tp1
@@ -67,6 +74,8 @@ export function StudentSummaryDrawer({
         ? student.tp1RawWeighted
         : isTp80Absen20
         ? student.tp1V5
+        : isV6
+        ? student.tp1V6
         : student.tp1Pure,
       ketScore: activeKet.scores[0],
       status: activeKet.statuses[0],
@@ -81,6 +90,8 @@ export function StudentSummaryDrawer({
         ? student.tp2PraktekRawWeighted
         : isTp80Absen20
         ? student.tp2PraktekV5
+        : isV6
+        ? student.tp2PraktekV6
         : student.tp2PraktekHadir,
       formatifAkhir: isAutoRank
         ? student.tp2FormatifAuto
@@ -88,6 +99,8 @@ export function StudentSummaryDrawer({
         ? student.tp2FormatifRawWeighted
         : isTp80Absen20
         ? student.tp2FormatifV5
+        : isV6
+        ? student.tp2FormatifV6
         : student.tp2FormatifHadir,
       score: isWeighted
         ? student.tp2
@@ -97,6 +110,8 @@ export function StudentSummaryDrawer({
         ? student.tp2RawWeighted
         : isTp80Absen20
         ? student.tp2V5
+        : isV6
+        ? student.tp2V6
         : student.tp2Pure,
       ketScore: activeKet.scores[1],
       status: activeKet.statuses[1],
@@ -111,6 +126,8 @@ export function StudentSummaryDrawer({
         ? student.tp3PraktekRawWeighted
         : isTp80Absen20
         ? student.tp3PraktekV5
+        : isV6
+        ? student.tp3PraktekV6
         : student.tp3PraktekHadir,
       formatifAkhir: isAutoRank
         ? student.tp3FormatifAuto
@@ -118,6 +135,8 @@ export function StudentSummaryDrawer({
         ? student.tp3FormatifRawWeighted
         : isTp80Absen20
         ? student.tp3FormatifV5
+        : isV6
+        ? student.tp3FormatifV6
         : student.tp3FormatifHadir,
       score: isWeighted
         ? student.tp3
@@ -127,6 +146,8 @@ export function StudentSummaryDrawer({
         ? student.tp3RawWeighted
         : isTp80Absen20
         ? student.tp3V5
+        : isV6
+        ? student.tp3V6
         : student.tp3Pure,
       ketScore: activeKet.scores[2],
       status: activeKet.statuses[2],
@@ -141,6 +162,8 @@ export function StudentSummaryDrawer({
         ? student.tp4PraktekRawWeighted
         : isTp80Absen20
         ? student.tp4PraktekV5
+        : isV6
+        ? student.tp4PraktekV6
         : student.tp4PraktekHadir,
       formatifAkhir: isAutoRank
         ? student.tp4FormatifAuto
@@ -148,6 +171,8 @@ export function StudentSummaryDrawer({
         ? student.tp4FormatifRawWeighted
         : isTp80Absen20
         ? student.tp4FormatifV5
+        : isV6
+        ? student.tp4FormatifV6
         : student.tp4FormatifHadir,
       score: isWeighted
         ? student.tp4
@@ -157,6 +182,8 @@ export function StudentSummaryDrawer({
         ? student.tp4RawWeighted
         : isTp80Absen20
         ? student.tp4V5
+        : isV6
+        ? student.tp4V6
         : student.tp4Pure,
       ketScore: activeKet.scores[3],
       status: activeKet.statuses[3],
@@ -164,8 +191,8 @@ export function StudentSummaryDrawer({
   ];
 
   const totalWeight = Math.max(1, config.bobotTP + config.bobotSAS);
-  const pctTP = isTp80Absen20 ? 60 : Math.round((config.bobotTP / totalWeight) * 100);
-  const pctSAS = isTp80Absen20 ? 40 : Math.round((config.bobotSAS / totalWeight) * 100);
+  const pctTP = isTp80Absen20 ? 60 : isV6 ? 50 : Math.round((config.bobotTP / totalWeight) * 100);
+  const pctSAS = isTp80Absen20 ? 40 : isV6 ? 30 : Math.round((config.bobotSAS / totalWeight) * 100);
 
   return (
     <div
@@ -227,6 +254,8 @@ export function StudentSummaryDrawer({
                     ? 'Nilai Rapot (Asli × Bobot Hadir)'
                     : isTp80Absen20
                     ? 'Nilai Rapot (80% TP + 20% Absen)'
+                    : isV6
+                    ? 'Nilai Rapot (50% TP + 30% SAS + 20% Hadir)'
                     : 'Nilai Rapot Aktif (Asli)'}
                 </p>
                 <p className="text-2xl font-bold font-mono-num text-slate-900 mt-1">
@@ -238,6 +267,8 @@ export function StudentSummaryDrawer({
                     ? student.nilaiRapotRawWeighted
                     : isTp80Absen20
                     ? student.nilaiRapotV5
+                    : isV6
+                    ? student.nilaiRapotV6
                     : student.nilaiRapotAsli}
                 </p>
                 <p
@@ -250,6 +281,8 @@ export function StudentSummaryDrawer({
                           ? student.selisihRawWeighted
                           : isTp80Absen20
                           ? student.selisihV5
+                          : isV6
+                          ? student.selisihV6
                           : student.selisihKonversi) >= 0
                       ? 'text-emerald-700'
                       : 'text-rose-700'
@@ -263,6 +296,8 @@ export function StudentSummaryDrawer({
                         ? student.selisihRawWeighted
                         : isTp80Absen20
                         ? student.selisihV5
+                        : isV6
+                        ? student.selisihV6
                         : student.selisihKonversi) >= 0
                     ? `+${
                         isAutoRank
@@ -271,6 +306,8 @@ export function StudentSummaryDrawer({
                           ? student.selisihRawWeighted
                           : isTp80Absen20
                           ? student.selisihV5
+                          : isV6
+                          ? student.selisihV6
                           : student.selisihKonversi
                       } poin penyesuaian`
                     : `${
@@ -280,6 +317,8 @@ export function StudentSummaryDrawer({
                           ? student.selisihRawWeighted
                           : isTp80Absen20
                           ? student.selisihV5
+                          : isV6
+                          ? student.selisihV6
                           : student.selisihKonversi
                       } poin penyesuaian`}
                 </p>
@@ -351,6 +390,8 @@ export function StudentSummaryDrawer({
                   ? `Rincian TP 1–4 (Asli × Bobot Kehadiran ${student.persentaseBobotKehadiran}%)`
                   : isTp80Absen20
                   ? 'Rincian TP 1–4 (80% Asli TP + 20% Nilai Absen)'
+                  : isV6
+                  ? 'Rincian TP 1–4 (50% TP + 30% SAS + 20% Hadir)'
                   : 'Rincian TP 1–4 (Nilai Asli Upload)'}
               </h3>
               <span className="text-xs font-mono-num text-slate-600">
@@ -362,6 +403,8 @@ export function StudentSummaryDrawer({
                   ? `Rata2 TP: ${student.rataRataTpRawWeighted} · SAS: ${student.nilaiSasRawWeighted}`
                   : isTp80Absen20
                   ? `Rata2 TP: ${student.rataRataTpV5} · SAS: ${student.nilaiSasV5}`
+                  : isV6
+                  ? `Rata2 TP: ${student.rataRataTpV6} · SAS: ${student.nilaiSasV6} · Hadir: ${student.nilaiKehadiranV6}`
                   : `Rata2 TP: ${student.rataRataTpPure} · SAS: ${student.nilaiSasAsli}`}
               </span>
             </div>
@@ -456,16 +499,20 @@ export function StudentSummaryDrawer({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 font-mono-num">
-                  {(isWeighted || isTp80Absen20) && (
+                  {(isWeighted || isTp80Absen20 || isV6) && (
                     <tr>
                       <td className="px-4 py-2.5 font-sans text-slate-700">
-                        {isTp80Absen20 ? 'Nilai Absen (20% per TP)' : 'Skor Kehadiran'}
+                        {isTp80Absen20
+                          ? 'Nilai Absen (20% per TP)'
+                          : isV6
+                          ? 'Nilai Kehadiran (20% Rapot)'
+                          : 'Skor Kehadiran'}
                       </td>
                       <td className="px-4 py-2.5 text-slate-500">
                         ((H×{classConfig.bobotHadir}+S×{classConfig.bobotSakit}+I×{classConfig.bobotIzin}+A×{classConfig.bobotAlpa})/{classConfig.hariEfektif})×{classConfig.maxNilaiKehadiran}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                        {student.nilaiKehadiran}
+                        {isV6 ? student.nilaiKehadiranV6 : student.nilaiKehadiran}
                       </td>
                     </tr>
                   )}
@@ -524,6 +571,8 @@ export function StudentSummaryDrawer({
                         ? student.rataRataTpRawWeighted
                         : isTp80Absen20
                         ? student.rataRataTpV5
+                        : isV6
+                        ? student.rataRataTpV6
                         : student.rataRataTpPure}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
@@ -535,6 +584,8 @@ export function StudentSummaryDrawer({
                         ? student.kontribusiTpRawWeighted
                         : isTp80Absen20
                         ? student.kontribusiTpV5
+                        : isV6
+                        ? student.kontribusiTpV6
                         : student.kontribusiTpAsli}
                     </td>
                   </tr>
@@ -552,6 +603,8 @@ export function StudentSummaryDrawer({
                         ? student.nilaiSasRawWeighted
                         : isTp80Absen20
                         ? student.nilaiSasV5
+                        : isV6
+                        ? student.nilaiSasV6
                         : student.nilaiSasAsli}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
@@ -563,9 +616,24 @@ export function StudentSummaryDrawer({
                         ? student.kontribusiSasRawWeighted
                         : isTp80Absen20
                         ? student.kontribusiSasV5
+                        : isV6
+                        ? student.kontribusiSasV6
                         : student.kontribusiSasAsli}
                     </td>
                   </tr>
+                  {isV6 && (
+                    <tr>
+                      <td className="px-4 py-2.5 font-sans text-slate-700">
+                        Kontribusi Nilai Kehadiran
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-500">
+                        20% × {student.nilaiKehadiranV6}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-medium text-violet-800">
+                        {student.kontribusiKehadiranV6}
+                      </td>
+                    </tr>
+                  )}
                   {(() => {
                     const activeDrop = isWeighted
                       ? student.formatifCapDropV1
@@ -575,19 +643,25 @@ export function StudentSummaryDrawer({
                       ? student.formatifCapDropV4
                       : isTp80Absen20
                       ? student.formatifCapDropV5
+                      : isV6
+                      ? student.capDropV6
                       : 0;
                     if (activeDrop <= 0) return null;
                     return (
                       <tr>
                         <td className="px-4 py-2.5 font-sans text-amber-800">
-                          {config.modePembatasanRapotMaks === 'cap_rapot_only'
+                          {isV6
+                            ? `Penyesuaian Batas Maks V6 (Maks ${config.maxNilaiRapot})`
+                            : config.modePembatasanRapotMaks === 'cap_rapot_only'
                             ? `Penyesuaian Formatif (Maks ${config.maxNilaiRapot})`
                             : config.modePembatasanRapotMaks === 'even_all_tp'
                             ? `Penyesuaian Semua TP 1 Kelas (Maks ${config.maxNilaiRapot})`
                             : `Penyesuaian Formatif 1 Kelas (Maks ${config.maxNilaiRapot})`}
                         </td>
                         <td className="px-4 py-2.5 text-slate-500 font-sans">
-                          {config.modePembatasanRapotMaks === 'even_formatif'
+                          {isV6
+                            ? 'Komponen tertinggi di antara Rata2 TP, SAS, dan Kehadiran diturunkan'
+                            : config.modePembatasanRapotMaks === 'even_formatif'
                             ? 'Dikurangi merata di semua Formatif TP'
                             : config.modePembatasanRapotMaks === 'even_all_tp'
                             ? 'Praktek & Formatif dikurangi merata di semua TP'
@@ -617,6 +691,8 @@ export function StudentSummaryDrawer({
                         ? student.nilaiRapotRawWeightedSebelumClamp
                         : isTp80Absen20
                         ? student.nilaiRapotV5SebelumClamp
+                        : isV6
+                        ? student.nilaiRapotV6SebelumClamp
                         : student.nilaiRapotAsliSebelumClamp}
                     </td>
                   </tr>
@@ -630,11 +706,15 @@ export function StudentSummaryDrawer({
                         ? 'Nilai Rapot Akhir (Asli × Bobot Hadir)'
                         : isTp80Absen20
                         ? 'Nilai Rapot Akhir (80% TP + 20% Absen)'
+                        : isV6
+                        ? 'Nilai Rapot Akhir (50% TP + 30% SAS + 20% Hadir)'
                         : 'Nilai Rapot Akhir (Asli Upload)'}
                     </td>
                     <td className="px-4 py-3 text-slate-600 font-sans">
                       {isTp80Absen20
                         ? `Rata2 TP × 60% + SAS × 40% (Min ${config.minNilaiRapot}–Maks ${config.maxNilaiRapot}, bulat)`
+                        : isV6
+                        ? `Rata2 TP × 50% + SAS × 30% + Hadir × 20% (Min ${config.minNilaiRapot}–Maks ${config.maxNilaiRapot}, bulat)`
                         : `Batas Rapot ${config.minNilaiRapot}–${config.maxNilaiRapot} (bulat tanpa desimal)`}
                     </td>
                     <td className="px-4 py-3 text-right text-base font-bold text-teal-800">
@@ -646,6 +726,8 @@ export function StudentSummaryDrawer({
                         ? student.nilaiRapotRawWeighted
                         : isTp80Absen20
                         ? student.nilaiRapotV5
+                        : isV6
+                        ? student.nilaiRapotV6
                         : student.nilaiRapotAsli}
                     </td>
                   </tr>

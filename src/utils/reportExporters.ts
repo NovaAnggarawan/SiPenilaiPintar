@@ -32,6 +32,7 @@ export function exportToExcel(
   const isAutoRank = version === 'attendance_rank';
   const isRawWeighted = version === 'raw_weighted';
   const isTp80Absen20 = version === 'tp80_absen20';
+  const isV6 = version === 'v6_tp50_sas30_absen20';
   const { schoolMeta } = config;
   const kelasLabel = kelasFilter === 'ALL' ? 'Semua Kelas' : kelasFilter;
 
@@ -45,6 +46,8 @@ export function exportToExcel(
         ? 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI TP DIKALIKAN BOBOT KEHADIRAN (VERSI 4)'
         : isTp80Absen20
         ? 'LAPORAN NILAI RAPOT SISWA — 80% ASLI TP + 20% NILAI ABSEN (VERSI 5)'
+        : isV6
+        ? 'LAPORAN NILAI RAPOT SISWA — TP 50% + SAS 30% + KEHADIRAN 20% (VERSI 6)'
         : 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI UPLOAD TANPA PEMBOBOTAN KEHADIRAN (VERSI 2)',
     ],
     [
@@ -59,6 +62,8 @@ export function exportToExcel(
         ? `Mode Asli x Bobot Kehadiran (Versi 4): Semua nilai tetap asli (tanpa auto-isi 0), Prk & Frm tiap TP x Bobot Kehadiran ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}), SAS asli, Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
         : isTp80Absen20
         ? `Mode Versi 5 (TP 80% + Absen 20%): 0/Kosong = ${config.nilaiMinimalKosongNol}-${config.nilaiMaksimalKosong} | Prk & Frm TP = (Nilai Asli x 80%) + (Nilai Absen x 20%) | Rapot = (Rata2 TP keseluruhan x 60%) + (Nilai SAS asli x 40%) (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`
+        : isV6
+        ? `Mode Versi 6 (TP 50% + SAS 30% + Hadir 20%): Semua nilai asli + Skor Kehadiran | Rapot = (Rata2 TP x 50%) + (SAS x 30%) + (Kehadiran x 20%) (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Melebihi maks: kurangi komponen tertinggi`
         : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`,
     ],
     [],
@@ -91,6 +96,8 @@ export function exportToExcel(
         ? 'TP ASLI x HADIR'
         : isTp80Absen20
         ? 'TP 80% + ABSEN 20%'
+        : isV6
+        ? 'NILAI KEHADIRAN (V6)'
         : 'RATA2 TP (ASLI)',
       'NILAI SAS',
       isWeighted
@@ -101,6 +108,8 @@ export function exportToExcel(
         ? 'NILAI RAPOT (V4)'
         : isTp80Absen20
         ? 'NILAI RAPOT (V5)'
+        : isV6
+        ? 'NILAI RAPOT (V6)'
         : 'NILAI RAPOT (ASLI)',
       'TINGKAT KETERCAPAIAN TP (R & T)',
       '',
@@ -151,6 +160,8 @@ export function exportToExcel(
       ? r.ketercapaianTpRawWeighted
       : isTp80Absen20
       ? r.ketercapaianTpV5
+      : isV6
+      ? r.ketercapaianTpV6
       : r.ketercapaianTpAsli;
     const diff = isWeighted
       ? r.selisihKonversi
@@ -160,6 +171,8 @@ export function exportToExcel(
       ? r.selisihRawWeighted
       : isTp80Absen20
       ? r.selisihV5
+      : isV6
+      ? r.selisihV6
       : 0;
     return [
       idx + 1,
@@ -178,6 +191,8 @@ export function exportToExcel(
           ? r.tp1PraktekRawWeighted
           : isTp80Absen20
           ? r.tp1PraktekV5
+          : isV6
+          ? r.tp1PraktekV6
           : r.tp1Praktek
       ),
       fmtInt(
@@ -189,6 +204,8 @@ export function exportToExcel(
           ? r.tp1FormatifRawWeighted
           : isTp80Absen20
           ? r.tp1FormatifV5
+          : isV6
+          ? r.tp1FormatifV6
           : r.tp1Formatif
       ),
       fmtInt(
@@ -200,6 +217,8 @@ export function exportToExcel(
           ? r.tp1RawWeighted
           : isTp80Absen20
           ? r.tp1V5
+          : isV6
+          ? r.tp1V6
           : r.tp1Pure
       ),
       fmtInt(
@@ -211,6 +230,8 @@ export function exportToExcel(
           ? r.tp2PraktekRawWeighted
           : isTp80Absen20
           ? r.tp2PraktekV5
+          : isV6
+          ? r.tp2PraktekV6
           : r.tp2Praktek
       ),
       fmtInt(
@@ -222,6 +243,8 @@ export function exportToExcel(
           ? r.tp2FormatifRawWeighted
           : isTp80Absen20
           ? r.tp2FormatifV5
+          : isV6
+          ? r.tp2FormatifV6
           : r.tp2Formatif
       ),
       fmtInt(
@@ -233,6 +256,8 @@ export function exportToExcel(
           ? r.tp2RawWeighted
           : isTp80Absen20
           ? r.tp2V5
+          : isV6
+          ? r.tp2V6
           : r.tp2Pure
       ),
       fmtInt(
@@ -244,6 +269,8 @@ export function exportToExcel(
           ? r.tp3PraktekRawWeighted
           : isTp80Absen20
           ? r.tp3PraktekV5
+          : isV6
+          ? r.tp3PraktekV6
           : r.tp3Praktek
       ),
       fmtInt(
@@ -255,6 +282,8 @@ export function exportToExcel(
           ? r.tp3FormatifRawWeighted
           : isTp80Absen20
           ? r.tp3FormatifV5
+          : isV6
+          ? r.tp3FormatifV6
           : r.tp3Formatif
       ),
       fmtInt(
@@ -266,6 +295,8 @@ export function exportToExcel(
           ? r.tp3RawWeighted
           : isTp80Absen20
           ? r.tp3V5
+          : isV6
+          ? r.tp3V6
           : r.tp3Pure
       ),
       fmtInt(
@@ -277,6 +308,8 @@ export function exportToExcel(
           ? r.tp4PraktekRawWeighted
           : isTp80Absen20
           ? r.tp4PraktekV5
+          : isV6
+          ? r.tp4PraktekV6
           : r.tp4Praktek
       ),
       fmtInt(
@@ -288,6 +321,8 @@ export function exportToExcel(
           ? r.tp4FormatifRawWeighted
           : isTp80Absen20
           ? r.tp4FormatifV5
+          : isV6
+          ? r.tp4FormatifV6
           : r.tp4Formatif
       ),
       fmtInt(
@@ -299,6 +334,8 @@ export function exportToExcel(
           ? r.tp4RawWeighted
           : isTp80Absen20
           ? r.tp4V5
+          : isV6
+          ? r.tp4V6
           : r.tp4Pure
       ),
       fmtInt(
@@ -306,6 +343,8 @@ export function exportToExcel(
           ? r.rataRataTpRaw
           : isAutoRank
           ? r.rataRataTpAuto
+          : isV6
+          ? r.rataRataTpV6
           : r.rataRataTpPure
       ),
       fmtInt(
@@ -317,6 +356,8 @@ export function exportToExcel(
           ? r.rataRataTpRawWeighted
           : isTp80Absen20
           ? r.rataRataTpV5
+          : isV6
+          ? r.nilaiKehadiranV6
           : r.rataRataTpPure
       ),
       fmtInt(
@@ -328,6 +369,8 @@ export function exportToExcel(
           ? r.nilaiSasRawWeighted
           : isTp80Absen20
           ? r.nilaiSasV5
+          : isV6
+          ? r.nilaiSasV6
           : r.nilaiSasAsli
       ),
       fmtInt(
@@ -339,6 +382,8 @@ export function exportToExcel(
           ? r.nilaiRapotRawWeighted
           : isTp80Absen20
           ? r.nilaiRapotV5
+          : isV6
+          ? r.nilaiRapotV6
           : r.nilaiRapotAsli
       ),
       ket.statuses[0],
@@ -410,6 +455,7 @@ export function exportToExcel(
     'Rata2 TP Akhir',
     'Kontribusi TP',
     'Kontribusi SAS',
+    ...(isV6 ? ['Kontribusi Hadir (20%)'] : []),
     'Nilai Upload Awal',
     'Nilai Rapot Akhir',
   ];
@@ -423,7 +469,7 @@ export function exportToExcel(
     r.izin,
     r.alpa,
     `${r.persentaseKehadiran}%`,
-    fmtInt(r.nilaiKehadiran),
+    fmtInt(isV6 ? r.nilaiKehadiranV6 : r.nilaiKehadiran),
     fmtInt(
       isAutoRank
         ? r.rataRataTpAuto
@@ -433,6 +479,8 @@ export function exportToExcel(
         ? r.rataRataTpRawWeighted
         : isTp80Absen20
         ? r.rataRataTpV5
+        : isV6
+        ? r.rataRataTpV6
         : r.rataRataTpPure
     ),
     fmtInt(
@@ -444,6 +492,8 @@ export function exportToExcel(
         ? r.kontribusiTpRawWeighted
         : isTp80Absen20
         ? r.kontribusiTpV5
+        : isV6
+        ? r.kontribusiTpV6
         : r.kontribusiTpAsli
     ),
     fmtInt(
@@ -455,8 +505,11 @@ export function exportToExcel(
         ? r.kontribusiSasRawWeighted
         : isTp80Absen20
         ? r.kontribusiSasV5
+        : isV6
+        ? r.kontribusiSasV6
         : r.kontribusiSasAsli
     ),
+    ...(isV6 ? [fmtInt(r.kontribusiKehadiranV6)] : []),
     fmtInt(r.nilaiRapotAsli),
     fmtInt(
       isAutoRank
@@ -467,6 +520,8 @@ export function exportToExcel(
         ? r.nilaiRapotRawWeighted
         : isTp80Absen20
         ? r.nilaiRapotV5
+        : isV6
+        ? r.nilaiRapotV6
         : r.nilaiRapotAsli
     ),
   ]);
@@ -486,6 +541,7 @@ export function exportToExcel(
     { wch: 15 },
     { wch: 14 },
     { wch: 14 },
+    ...(isV6 ? [{ wch: 18 }] : []),
     { wch: 16 },
     { wch: 16 },
   ];
@@ -503,6 +559,8 @@ export function exportToExcel(
     ? 'Asli_Bobot_Kehadiran'
     : isTp80Absen20
     ? 'TP80_Absen20'
+    : isV6
+    ? 'V6_TP50_SAS30_Hadir20'
     : 'Nilai_Asli_Upload';
   XLSX.writeFile(wb, `Laporan_Nilai_Rapot_${suffix}_${safeKelas}_${schoolMeta.semester}.xlsx`);
 }
@@ -517,6 +575,7 @@ export function exportToPdf(
   const isAutoRank = version === 'attendance_rank';
   const isRawWeighted = version === 'raw_weighted';
   const isTp80Absen20 = version === 'tp80_absen20';
+  const isV6 = version === 'v6_tp50_sas30_absen20';
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const { schoolMeta } = config;
   const kelasLabel = kelasFilter === 'ALL' ? 'Semua Kelas' : kelasFilter;
@@ -533,6 +592,8 @@ export function exportToPdf(
       ? 'LAPORAN NILAI RAPOT — NILAI ASLI TP DIKALIKAN BOBOT KEHADIRAN (VERSI 4)'
       : isTp80Absen20
       ? 'LAPORAN NILAI RAPOT — 80% ASLI TP + 20% NILAI ABSEN (VERSI 5)'
+      : isV6
+      ? 'LAPORAN NILAI RAPOT — TP 50% + SAS 30% + KEHADIRAN 20% (VERSI 6)'
       : 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI UPLOAD TANPA PEMBOBOTAN (VERSI 2)',
     10,
     12
@@ -558,6 +619,8 @@ export function exportToPdf(
       ? `Mode Asli x Bobot Kehadiran (Versi 4): Semua nilai asli, tiap Prk/Frm TP x Bobot Kehadiran ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}), SAS asli, Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS`
       : isTp80Absen20
       ? `Mode Versi 5: 0/Kosong=${config.nilaiMinimalKosongNol}-${config.nilaiMaksimalKosong} | Prk/Frm TP = (Asli x 80%)+(Absen x 20%) | Rapot = 60% TP + 40% SAS asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`
+      : isV6
+      ? `Mode Versi 6: Semua nilai asli + Kehadiran | Rapot = (Rata2 TP x 50%) + (SAS x 30%) + (Hadir x 20%) (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Melebihi maks: kurangi komponen tertinggi`
       : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`,
     10,
     22.5
@@ -600,6 +663,8 @@ export function exportToPdf(
             ? 'NILAI PER TP 1-4 (ASLI x BOBOT KEHADIRAN)'
             : isTp80Absen20
             ? 'NILAI PER TP 1-4 (80% ASLI TP + 20% ABSEN)'
+            : isV6
+            ? 'NILAI PER TP 1-4 (50% TP + 30% SAS + 20% HADIR)'
             : 'NILAI PER TP 1-4 (NILAI ASLI UPLOAD)',
           colSpan: 12,
         },
@@ -613,6 +678,8 @@ export function exportToPdf(
             ? 'TP V4'
             : isTp80Absen20
             ? 'TP V5'
+            : isV6
+            ? 'NILAI HDR'
             : 'TP ASLI',
           rowSpan: 3,
         },
@@ -641,6 +708,8 @@ export function exportToPdf(
         ? r.ketercapaianTpRawWeighted
         : isTp80Absen20
         ? r.ketercapaianTpV5
+        : isV6
+        ? r.ketercapaianTpV6
         : r.ketercapaianTpAsli;
       return [
         idx + 1,
@@ -659,6 +728,8 @@ export function exportToPdf(
             ? r.tp1PraktekRawWeighted
             : isTp80Absen20
             ? r.tp1PraktekV5
+            : isV6
+            ? r.tp1PraktekV6
             : r.tp1Praktek
         ),
         fmtInt(
@@ -670,6 +741,8 @@ export function exportToPdf(
             ? r.tp1FormatifRawWeighted
             : isTp80Absen20
             ? r.tp1FormatifV5
+            : isV6
+            ? r.tp1FormatifV6
             : r.tp1Formatif
         ),
         fmtInt(
@@ -681,6 +754,8 @@ export function exportToPdf(
             ? r.tp1RawWeighted
             : isTp80Absen20
             ? r.tp1V5
+            : isV6
+            ? r.tp1V6
             : r.tp1Pure
         ),
         fmtInt(
@@ -692,6 +767,8 @@ export function exportToPdf(
             ? r.tp2PraktekRawWeighted
             : isTp80Absen20
             ? r.tp2PraktekV5
+            : isV6
+            ? r.tp2PraktekV6
             : r.tp2Praktek
         ),
         fmtInt(
@@ -703,6 +780,8 @@ export function exportToPdf(
             ? r.tp2FormatifRawWeighted
             : isTp80Absen20
             ? r.tp2FormatifV5
+            : isV6
+            ? r.tp2FormatifV6
             : r.tp2Formatif
         ),
         fmtInt(
@@ -714,6 +793,8 @@ export function exportToPdf(
             ? r.tp2RawWeighted
             : isTp80Absen20
             ? r.tp2V5
+            : isV6
+            ? r.tp2V6
             : r.tp2Pure
         ),
         fmtInt(
@@ -725,6 +806,8 @@ export function exportToPdf(
             ? r.tp3PraktekRawWeighted
             : isTp80Absen20
             ? r.tp3PraktekV5
+            : isV6
+            ? r.tp3PraktekV6
             : r.tp3Praktek
         ),
         fmtInt(
@@ -736,6 +819,8 @@ export function exportToPdf(
             ? r.tp3FormatifRawWeighted
             : isTp80Absen20
             ? r.tp3FormatifV5
+            : isV6
+            ? r.tp3FormatifV6
             : r.tp3Formatif
         ),
         fmtInt(
@@ -747,6 +832,8 @@ export function exportToPdf(
             ? r.tp3RawWeighted
             : isTp80Absen20
             ? r.tp3V5
+            : isV6
+            ? r.tp3V6
             : r.tp3Pure
         ),
         fmtInt(
@@ -758,6 +845,8 @@ export function exportToPdf(
             ? r.tp4PraktekRawWeighted
             : isTp80Absen20
             ? r.tp4PraktekV5
+            : isV6
+            ? r.tp4PraktekV6
             : r.tp4Praktek
         ),
         fmtInt(
@@ -769,6 +858,8 @@ export function exportToPdf(
             ? r.tp4FormatifRawWeighted
             : isTp80Absen20
             ? r.tp4FormatifV5
+            : isV6
+            ? r.tp4FormatifV6
             : r.tp4Formatif
         ),
         fmtInt(
@@ -780,6 +871,8 @@ export function exportToPdf(
             ? r.tp4RawWeighted
             : isTp80Absen20
             ? r.tp4V5
+            : isV6
+            ? r.tp4V6
             : r.tp4Pure
         ),
         fmtInt(
@@ -787,6 +880,8 @@ export function exportToPdf(
             ? r.rataRataTpRaw
             : isAutoRank
             ? r.rataRataTpAuto
+            : isV6
+            ? r.rataRataTpV6
             : r.rataRataTpPure
         ),
         fmtInt(
@@ -798,6 +893,8 @@ export function exportToPdf(
             ? r.rataRataTpRawWeighted
             : isTp80Absen20
             ? r.rataRataTpV5
+            : isV6
+            ? r.nilaiKehadiranV6
             : r.rataRataTpPure
         ),
         fmtInt(
@@ -809,6 +906,8 @@ export function exportToPdf(
             ? r.nilaiSasRawWeighted
             : isTp80Absen20
             ? r.nilaiSasV5
+            : isV6
+            ? r.nilaiSasV6
             : r.nilaiSasAsli
         ),
         fmtInt(
@@ -820,6 +919,8 @@ export function exportToPdf(
             ? r.nilaiRapotRawWeighted
             : isTp80Absen20
             ? r.nilaiRapotV5
+            : isV6
+            ? r.nilaiRapotV6
             : r.nilaiRapotAsli
         ),
         ket.statuses[0],
@@ -906,6 +1007,8 @@ export function exportToPdf(
     ? 'Asli_Bobot_Kehadiran'
     : isTp80Absen20
     ? 'TP80_Absen20'
+    : isV6
+    ? 'V6_TP50_SAS30_Hadir20'
     : 'Nilai_Asli_Upload';
   doc.save(`Laporan_Nilai_Rapot_${suffix}_${safeKelas}_${schoolMeta.semester}.pdf`);
 }
@@ -919,6 +1022,7 @@ export function exportSingleStudentPdf(
   const isAutoRank = version === 'attendance_rank';
   const isRawWeighted = version === 'raw_weighted';
   const isTp80Absen20 = version === 'tp80_absen20';
+  const isV6 = version === 'v6_tp50_sas30_absen20';
   const activeKet = isWeighted
     ? report.ketercapaianTp
     : isAutoRank
@@ -927,6 +1031,8 @@ export function exportSingleStudentPdf(
     ? report.ketercapaianTpRawWeighted
     : isTp80Absen20
     ? report.ketercapaianTpV5
+    : isV6
+    ? report.ketercapaianTpV6
     : report.ketercapaianTpAsli;
   const { config: classConfig } = resolveEffectiveFormulaForClass(config, report.kelas);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -944,6 +1050,8 @@ export function exportSingleStudentPdf(
       ? 'LAPORAN RINGKASAN NILAI ASLI x BOBOT KEHADIRAN (VERSI 4)'
       : isTp80Absen20
       ? 'LAPORAN RINGKASAN NILAI 80% ASLI TP + 20% ABSEN (VERSI 5)'
+      : isV6
+      ? 'LAPORAN RINGKASAN NILAI 50% TP + 30% SAS + 20% HADIR (VERSI 6)'
       : 'LAPORAN RINGKASAN NILAI ASLI SISWA — TANPA PEMBOBOTAN (VERSI 2)',
     15,
     18
@@ -1015,6 +1123,8 @@ export function exportSingleStudentPdf(
           ? `Prk x ${report.persentaseBobotKehadiran}%`
           : isTp80Absen20
           ? 'Prk 80%+Abs20%'
+          : isV6
+          ? 'Prk Akhir (V6)'
           : 'Praktek x Hadir',
         isAutoRank
           ? 'Formatif Auto'
@@ -1022,6 +1132,8 @@ export function exportSingleStudentPdf(
           ? `Frm x ${report.persentaseBobotKehadiran}%`
           : isTp80Absen20
           ? 'Frm 80%+Abs20%'
+          : isV6
+          ? 'Frm Akhir (V6)'
           : 'Formatif x Hadir',
         'Rata2 TP',
         '(TP+SAS)/2',
@@ -1042,6 +1154,8 @@ export function exportSingleStudentPdf(
             ? report.tp1PraktekRawWeighted
             : isTp80Absen20
             ? report.tp1PraktekV5
+            : isV6
+            ? report.tp1PraktekV6
             : report.tp1Praktek
         ),
         fmtInt(
@@ -1053,6 +1167,8 @@ export function exportSingleStudentPdf(
             ? report.tp1FormatifRawWeighted
             : isTp80Absen20
             ? report.tp1FormatifV5
+            : isV6
+            ? report.tp1FormatifV6
             : report.tp1Formatif
         ),
         fmtInt(
@@ -1064,6 +1180,8 @@ export function exportSingleStudentPdf(
             ? report.tp1RawWeighted
             : isTp80Absen20
             ? report.tp1V5
+            : isV6
+            ? report.tp1V6
             : report.tp1Pure
         ),
         fmtInt(activeKet.scores[0]),
@@ -1082,6 +1200,8 @@ export function exportSingleStudentPdf(
             ? report.tp2PraktekRawWeighted
             : isTp80Absen20
             ? report.tp2PraktekV5
+            : isV6
+            ? report.tp2PraktekV6
             : report.tp2Praktek
         ),
         fmtInt(
@@ -1093,6 +1213,8 @@ export function exportSingleStudentPdf(
             ? report.tp2FormatifRawWeighted
             : isTp80Absen20
             ? report.tp2FormatifV5
+            : isV6
+            ? report.tp2FormatifV6
             : report.tp2Formatif
         ),
         fmtInt(
@@ -1104,6 +1226,8 @@ export function exportSingleStudentPdf(
             ? report.tp2RawWeighted
             : isTp80Absen20
             ? report.tp2V5
+            : isV6
+            ? report.tp2V6
             : report.tp2Pure
         ),
         fmtInt(activeKet.scores[1]),
@@ -1122,6 +1246,8 @@ export function exportSingleStudentPdf(
             ? report.tp3PraktekRawWeighted
             : isTp80Absen20
             ? report.tp3PraktekV5
+            : isV6
+            ? report.tp3PraktekV6
             : report.tp3Praktek
         ),
         fmtInt(
@@ -1133,6 +1259,8 @@ export function exportSingleStudentPdf(
             ? report.tp3FormatifRawWeighted
             : isTp80Absen20
             ? report.tp3FormatifV5
+            : isV6
+            ? report.tp3FormatifV6
             : report.tp3Formatif
         ),
         fmtInt(
@@ -1144,6 +1272,8 @@ export function exportSingleStudentPdf(
             ? report.tp3RawWeighted
             : isTp80Absen20
             ? report.tp3V5
+            : isV6
+            ? report.tp3V6
             : report.tp3Pure
         ),
         fmtInt(activeKet.scores[2]),
@@ -1162,6 +1292,8 @@ export function exportSingleStudentPdf(
             ? report.tp4PraktekRawWeighted
             : isTp80Absen20
             ? report.tp4PraktekV5
+            : isV6
+            ? report.tp4PraktekV6
             : report.tp4Praktek
         ),
         fmtInt(
@@ -1173,6 +1305,8 @@ export function exportSingleStudentPdf(
             ? report.tp4FormatifRawWeighted
             : isTp80Absen20
             ? report.tp4FormatifV5
+            : isV6
+            ? report.tp4FormatifV6
             : report.tp4Formatif
         ),
         fmtInt(
@@ -1184,6 +1318,8 @@ export function exportSingleStudentPdf(
             ? report.tp4RawWeighted
             : isTp80Absen20
             ? report.tp4V5
+            : isV6
+            ? report.tp4V6
             : report.tp4Pure
         ),
         fmtInt(activeKet.scores[3]),
@@ -1204,6 +1340,8 @@ export function exportSingleStudentPdf(
             ? report.rataRataTpRawWeighted
             : isTp80Absen20
             ? report.rataRataTpV5
+            : isV6
+            ? report.rataRataTpV6
             : report.rataRataTpPure
         ),
         '-',
@@ -1224,6 +1362,8 @@ export function exportSingleStudentPdf(
             ? report.nilaiSasRawWeighted
             : isTp80Absen20
             ? report.nilaiSasV5
+            : isV6
+            ? report.nilaiSasV6
             : report.nilaiSasAsli
         ),
         '-',
@@ -1242,12 +1382,16 @@ export function exportSingleStudentPdf(
     styles: { fontSize: 9, cellPadding: 2.8 },
     head: [['Komponen Formula Konversi Transparan', 'Perhitungan', 'Poin']],
     body: [
-      ...(isWeighted || isTp80Absen20
+      ...(isWeighted || isTp80Absen20 || isV6
         ? [
             [
-              isTp80Absen20 ? 'Nilai Absen (20% per TP)' : 'Skor Kehadiran',
+              isTp80Absen20
+                ? 'Nilai Absen (20% per TP)'
+                : isV6
+                ? 'Nilai Kehadiran (20% Rapot)'
+                : 'Skor Kehadiran',
               `((H*${classConfig.bobotHadir}+S*${classConfig.bobotSakit}+I*${classConfig.bobotIzin}+A*${classConfig.bobotAlpa})/${classConfig.hariEfektif})*${classConfig.maxNilaiKehadiran}`,
-              String(fmtInt(report.nilaiKehadiran)),
+              String(fmtInt(isV6 ? report.nilaiKehadiranV6 : report.nilaiKehadiran)),
             ],
           ]
         : isAutoRank
@@ -1280,7 +1424,7 @@ export function exportSingleStudentPdf(
         : []),
       [
         'Kontribusi Rata-rata TP',
-        `${isTp80Absen20 ? 60 : config.bobotTP}% x ${fmtInt(
+        `${isTp80Absen20 ? 60 : isV6 ? 50 : config.bobotTP}% x ${fmtInt(
           isWeighted
             ? report.rataRataTp
             : isAutoRank
@@ -1289,6 +1433,8 @@ export function exportSingleStudentPdf(
             ? report.rataRataTpRawWeighted
             : isTp80Absen20
             ? report.rataRataTpV5
+            : isV6
+            ? report.rataRataTpV6
             : report.rataRataTpPure
         )}`,
         String(
@@ -1301,13 +1447,15 @@ export function exportSingleStudentPdf(
               ? report.kontribusiTpRawWeighted
               : isTp80Absen20
               ? report.kontribusiTpV5
+              : isV6
+              ? report.kontribusiTpV6
               : report.kontribusiTpAsli
           )
         ),
       ],
       [
         'Kontribusi Nilai SAS',
-        `${isTp80Absen20 ? 40 : config.bobotSAS}% x ${fmtInt(
+        `${isTp80Absen20 ? 40 : isV6 ? 30 : config.bobotSAS}% x ${fmtInt(
           isWeighted
             ? report.nilaiSas
             : isAutoRank
@@ -1316,6 +1464,8 @@ export function exportSingleStudentPdf(
             ? report.nilaiSasRawWeighted
             : isTp80Absen20
             ? report.nilaiSasV5
+            : isV6
+            ? report.nilaiSasV6
             : report.nilaiSasAsli
         )}`,
         String(
@@ -1328,10 +1478,30 @@ export function exportSingleStudentPdf(
               ? report.kontribusiSasRawWeighted
               : isTp80Absen20
               ? report.kontribusiSasV5
+              : isV6
+              ? report.kontribusiSasV6
               : report.kontribusiSasAsli
           )
         ),
       ],
+      ...(isV6
+        ? [
+            [
+              'Kontribusi Nilai Kehadiran',
+              `20% x ${fmtInt(report.nilaiKehadiranV6)}`,
+              String(fmtInt(report.kontribusiKehadiranV6)),
+            ],
+          ]
+        : []),
+      ...(isV6 && report.capDropV6 > 0
+        ? [
+            [
+              `Penyesuaian Batas Maks V6 (Maks ${config.maxNilaiRapot})`,
+              'Komponen tertinggi (Rata2 TP / SAS / Kehadiran) dikurangi',
+              `-${report.capDropV6} poin`,
+            ],
+          ]
+        : []),
       [
         'Nilai Rapot Sebelum Min-Maks',
         'Pembulatan bilangan bulat',
@@ -1345,6 +1515,8 @@ export function exportSingleStudentPdf(
               ? report.nilaiRapotRawWeightedSebelumClamp
               : isTp80Absen20
               ? report.nilaiRapotV5SebelumClamp
+              : isV6
+              ? report.nilaiRapotV6SebelumClamp
               : report.nilaiRapotAsliSebelumClamp
           )
         ),
@@ -1363,9 +1535,13 @@ export function exportSingleStudentPdf(
           ? 'NILAI RAPOT AKHIR (ASLI x BOBOT KEHADIRAN)'
           : isTp80Absen20
           ? 'NILAI RAPOT AKHIR (80% TP + 20% ABSEN)'
+          : isV6
+          ? 'NILAI RAPOT AKHIR (50% TP + 30% SAS + 20% HADIR)'
           : 'NILAI RAPOT AKHIR (ASLI UPLOAD)',
         isTp80Absen20
           ? `Rata2 TP x 60% + SAS x 40% (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}, bulat)`
+          : isV6
+          ? `Rata2 TP x 50% + SAS x 30% + Hadir x 20% (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}, bulat)`
           : `Batas ${config.minNilaiRapot}-${config.maxNilaiRapot} (bulat tanpa desimal)`,
         String(
           fmtInt(
@@ -1377,6 +1553,8 @@ export function exportSingleStudentPdf(
               ? report.nilaiRapotRawWeighted
               : isTp80Absen20
               ? report.nilaiRapotV5
+              : isV6
+              ? report.nilaiRapotV6
               : report.nilaiRapotAsli
           )
         ),

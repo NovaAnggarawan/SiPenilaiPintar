@@ -2,7 +2,13 @@ export type JenisKelamin = 'L' | 'P';
 
 export type TpStatus = 'T' | 'R' | '';
 
-export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank' | 'raw_weighted' | 'tp80_absen20';
+export type GradingVersion =
+  | 'weighted'
+  | 'raw'
+  | 'attendance_rank'
+  | 'raw_weighted'
+  | 'tp80_absen20'
+  | 'v6_tp50_sas30_absen20';
 
 export type MaxRapotCapMode = 'highest_formatif' | 'even_formatif' | 'even_all_tp' | 'cap_rapot_only';
 
@@ -200,19 +206,47 @@ export interface ComputedStudentReport extends StudentRecord {
   nilaiRapotV5: number;
   selisihV5: number;
   ketercapaianTpV5: TpAchievementResult;
+  // Versi 6: Nilai Asli + Kehadiran, Rapot = (Rata2 TP × 50%) + (SAS × 30%) + (Kehadiran × 20%)
+  tp1PraktekV6: number;
+  tp1FormatifV6: number;
+  tp2PraktekV6: number;
+  tp2FormatifV6: number;
+  tp3PraktekV6: number;
+  tp3FormatifV6: number;
+  tp4PraktekV6: number;
+  tp4FormatifV6: number;
+  tp1V6: number;
+  tp2V6: number;
+  tp3V6: number;
+  tp4V6: number;
+  rataRataTpV6: number;
+  nilaiSasV6: number;
+  nilaiKehadiranV6: number;
+  kontribusiTpV6: number;
+  kontribusiSasV6: number;
+  kontribusiKehadiranV6: number;
+  nilaiRapotV6SebelumClamp: number;
+  nilaiRapotV6: number;
+  selisihV6: number;
+  ketercapaianTpV6: TpAchievementResult;
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
   kategoriKehadiran: 'Sangat Rajin' | 'Baik' | 'Perlu Perhatian';
   ketercapaianTp: TpAchievementResult;
   praktekPreCapV1: [number, number, number, number];
   praktekPreCapV4: [number, number, number, number];
   praktekPreCapV5: [number, number, number, number];
+  praktekPreCapV6: [number, number, number, number];
   formatifPreCapV1: [number, number, number, number];
   formatifPreCapV4: [number, number, number, number];
   formatifPreCapV5: [number, number, number, number];
+  formatifPreCapV6: [number, number, number, number];
+  sasPreCapV6: number;
+  kehadiranPreCapV6: number;
   formatifCapDropV1: number;
   formatifCapDropV3: number;
   formatifCapDropV4: number;
   formatifCapDropV5: number;
+  capDropV6: number;
 }
 
 export interface AttendanceDbStatus {
