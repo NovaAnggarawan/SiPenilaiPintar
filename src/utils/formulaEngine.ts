@@ -598,6 +598,49 @@ export function computeStudentReport(
     nilaiSasAsli
   );
 
+  // Versi 3 baseline (per siswa sebelum penyesuaian kohort)
+  const fillUploadForAuto = (raw: number) => {
+    if (raw > 0) return raw;
+    const minK = safeConfig.nilaiMinimalKosongNol;
+    const maxK = safeConfig.nilaiMaksimalKosong;
+    return clamp(
+      Math.round(minK + (maxK - minK) * (persentaseKehadiran / 100)),
+      minK,
+      maxK
+    );
+  };
+
+  const p1AutoBase = fillUploadForAuto(t1.praktekResolved);
+  const f1AutoBase = fillUploadForAuto(t1.formatifResolved);
+  const p2AutoBase = fillUploadForAuto(t2.praktekResolved);
+  const f2AutoBase = fillUploadForAuto(t2.formatifResolved);
+  const p3AutoBase = fillUploadForAuto(t3.praktekResolved);
+  const f3AutoBase = fillUploadForAuto(t3.formatifResolved);
+  const p4AutoBase = fillUploadForAuto(t4.praktekResolved);
+  const f4AutoBase = fillUploadForAuto(t4.formatifResolved);
+  const sasAutoBase = fillUploadForAuto(nilaiSasAsli);
+
+  const tp1AutoBase = Math.round((p1AutoBase + f1AutoBase) / 2);
+  const tp2AutoBase = Math.round((p2AutoBase + f2AutoBase) / 2);
+  const tp3AutoBase = Math.round((p3AutoBase + f3AutoBase) / 2);
+  const tp4AutoBase = Math.round((p4AutoBase + f4AutoBase) / 2);
+  const rataTpAutoBase = Math.round(
+    (tp1AutoBase + tp2AutoBase + tp3AutoBase + tp4AutoBase) / 4
+  );
+  const kontribusiTpAutoBase = Math.round(rataTpAutoBase * wTP);
+  const kontribusiSasAutoBase = Math.round(sasAutoBase * wSAS);
+  const rapotAutoBaseUnclamped = Math.round(rataTpAutoBase * wTP + sasAutoBase * wSAS);
+  const rapotAutoBase = Math.round(
+    clamp(rapotAutoBaseUnclamped, safeConfig.minNilaiRapot, safeConfig.maxNilaiRapot)
+  );
+  const ketercapaianTpAutoBase = computeTpAchievement(
+    tp1AutoBase,
+    tp2AutoBase,
+    tp3AutoBase,
+    tp4AutoBase,
+    sasAutoBase
+  );
+
   return {
     ...student,
     tp1Praktek: t1.praktekResolved,
@@ -650,8 +693,249 @@ export function computeStudentReport(
     nilaiRapotAsliSebelumClamp,
     nilaiRapotAsli,
     ketercapaianTpAsli,
+    tp1PraktekAuto: p1AutoBase,
+    tp1FormatifAuto: f1AutoBase,
+    tp2PraktekAuto: p2AutoBase,
+    tp2FormatifAuto: f2AutoBase,
+    tp3PraktekAuto: p3AutoBase,
+    tp3FormatifAuto: f3AutoBase,
+    tp4PraktekAuto: p4AutoBase,
+    tp4FormatifAuto: f4AutoBase,
+    tp1Auto: tp1AutoBase,
+    tp2Auto: tp2AutoBase,
+    tp3Auto: tp3AutoBase,
+    tp4Auto: tp4AutoBase,
+    rataRataTpAuto: rataTpAutoBase,
+    nilaiSasAuto: sasAutoBase,
+    kontribusiTpAuto: kontribusiTpAutoBase,
+    kontribusiSasAuto: kontribusiSasAutoBase,
+    nilaiRapotAutoSebelumClamp: rapotAutoBaseUnclamped,
+    nilaiRapotAuto: rapotAutoBase,
+    selisihAuto: rapotAutoBase - nilaiRapotAsli,
+    ketercapaianTpAuto: ketercapaianTpAutoBase,
     tierLabel,
     kategoriKehadiran,
     ketercapaianTp,
   };
+}
+
+function buildAutoComponentsForTarget(
+  report: ComputedStudentReport,
+  baseScores: {
+    p1: number;
+    f1: number;
+    p2: number;
+    f2: number;
+    p3: number;
+    f3: number;
+    p4: number;
+    f4: number;
+    sas: number;
+    baseRapot: number;
+  },
+  targetRapot: number,
+  config: FormulaConfig,
+  constraints?: { minAllowed?: number; maxAllowed?: number }
+) {
+  const safeCfg = resolveEffectiveFormulaForClass(config, report.kelas).config;
+  const minBound = safeCfg.minNilaiRapot;
+  const maxBound = safeCfg.maxNilaiRapot;
+  const totalW = Math.max(1, safeCfg.bobotTP + safeCfg.bobotSAS);
+  const wTP = safeCfg.bobotTP / totalW;
+  const wSAS = safeCfg.bobotSAS / totalW;
+
+  const evalScores = (delta: number) => {
+    const shift = (val: number) => clamp(Math.round(val + delta), minBound, maxBound);
+    const p1 = shift(baseScores.p1);
+    const f1 = shift(baseScores.f1);
+    const p2 = shift(baseScores.p2);
+    const f2 = shift(baseScores.f2);
+    const p3 = shift(baseScores.p3);
+    const f3 = shift(baseScores.f3);
+    const p4 = shift(baseScores.p4);
+    const f4 = shift(baseScores.f4);
+    const sas = shift(baseScores.sas);
+
+    const tp1 = Math.round((p1 + f1) / 2);
+    const tp2 = Math.round((p2 + f2) / 2);
+    const tp3 = Math.round((p3 + f3) / 2);
+    const tp4 = Math.round((p4 + f4) / 2);
+    const rataTp = Math.round((tp1 + tp2 + tp3 + tp4) / 4);
+    const unclamped = Math.round(rataTp * wTP + sas * wSAS);
+    const rapot = Math.round(clamp(unclamped, minBound, maxBound));
+    return { p1, f1, p2, f2, p3, f3, p4, f4, sas, tp1, tp2, tp3, tp4, rataTp, unclamped, rapot };
+  };
+
+  let bestDelta = targetRapot - baseScores.baseRapot;
+  let best = evalScores(bestDelta);
+
+  // Koreksi halus agar pas di target dan selalu mematuhi batas minAllowed / maxAllowed
+  for (let step = 0; step < 120; step++) {
+    const tooHigh = constraints?.maxAllowed !== undefined && best.rapot > constraints.maxAllowed;
+    const tooLow = constraints?.minAllowed !== undefined && best.rapot < constraints.minAllowed;
+    if (!tooHigh && !tooLow && best.rapot === targetRapot) break;
+    if (tooHigh || best.rapot > targetRapot) {
+      bestDelta -= 1;
+    } else if (tooLow || best.rapot < targetRapot) {
+      bestDelta += 1;
+    } else {
+      break;
+    }
+    const candidate = evalScores(bestDelta);
+    best = candidate;
+    if (bestDelta < -100 || bestDelta > 100) break;
+  }
+
+  return {
+    tp1PraktekAuto: best.p1,
+    tp1FormatifAuto: best.f1,
+    tp2PraktekAuto: best.p2,
+    tp2FormatifAuto: best.f2,
+    tp3PraktekAuto: best.p3,
+    tp3FormatifAuto: best.f3,
+    tp4PraktekAuto: best.p4,
+    tp4FormatifAuto: best.f4,
+    tp1Auto: best.tp1,
+    tp2Auto: best.tp2,
+    tp3Auto: best.tp3,
+    tp4Auto: best.tp4,
+    rataRataTpAuto: best.rataTp,
+    nilaiSasAuto: best.sas,
+    kontribusiTpAuto: Math.round(best.rataTp * wTP),
+    kontribusiSasAuto: Math.round(best.sas * wSAS),
+    nilaiRapotAutoSebelumClamp: best.unclamped,
+    nilaiRapotAuto: best.rapot,
+    selisihAuto: best.rapot - report.nilaiRapotAsli,
+    ketercapaianTpAuto: computeTpAchievement(
+      best.tp1,
+      best.tp2,
+      best.tp3,
+      best.tp4,
+      best.sas
+    ),
+  };
+}
+
+/**
+ * Menghitung laporan seluruh siswa sekaligus menerapkan Versi 3:
+ * Siswa dengan kehadiran 100% selalu memiliki nilai di atas seluruh siswa dengan kehadiran <=99%,
+ * dengan tetap mengacu pada proporsi nilai yang sudah diupload.
+ */
+export function computeAllStudentReports(
+  students: StudentRecord[],
+  config: FormulaConfig
+): ComputedStudentReport[] {
+  const baseReports = students.map((s, idx) => computeStudentReport(s, config, idx));
+  if (baseReports.length === 0) return baseReports;
+
+  const safeGlobal = normalizeFormulaConfig(config);
+  const minBound = safeGlobal.minNilaiRapot;
+  const maxBound = safeGlobal.maxNilaiRapot;
+
+  const isFullAttendance = (r: ComputedStudentReport) => r.persentaseKehadiran >= 100;
+  const fullGroup = baseReports.filter(isFullAttendance);
+  const nonFullGroup = baseReports.filter((r) => !isFullAttendance(r));
+
+  // Simpan komponen dasar tiap siswa
+  const baseMap = new Map(
+    baseReports.map((r) => [
+      r.id,
+      {
+        p1: r.tp1PraktekAuto,
+        f1: r.tp1FormatifAuto,
+        p2: r.tp2PraktekAuto,
+        f2: r.tp2FormatifAuto,
+        p3: r.tp3PraktekAuto,
+        f3: r.tp3FormatifAuto,
+        p4: r.tp4PraktekAuto,
+        f4: r.tp4FormatifAuto,
+        sas: r.nilaiSasAuto,
+        baseRapot: r.nilaiRapotAuto,
+      },
+    ])
+  );
+
+  // 1) Hitung target untuk kelompok kehadiran 100%
+  let minFullRapot = maxBound;
+  const fullTargets = new Map<string, number>();
+
+  if (fullGroup.length > 0) {
+    const fullBases = fullGroup.map((r) => r.nilaiRapotAuto);
+    const minFullBase = Math.min(...fullBases);
+    const maxFullBase = Math.max(...fullBases);
+
+    // Jika ada siswa <100%, pastikan kelompok 100% punya lantai nilai minimal yang kuat (default 85 atau proporsional di atas minBound)
+    const floor100 =
+      nonFullGroup.length > 0
+        ? Math.max(
+            minBound + 5,
+            Math.min(maxBound - 1, Math.max(85, Math.round(minBound + (maxBound - minBound) * 0.75)))
+          )
+        : minBound;
+
+    for (const r of fullGroup) {
+      let target = r.nilaiRapotAuto;
+      if (nonFullGroup.length > 0 && minFullBase < floor100) {
+        const spanBase = Math.max(1, maxFullBase - minFullBase);
+        const topTarget = Math.min(maxBound, Math.max(maxFullBase, floor100 + 8));
+        const ratio = maxFullBase === minFullBase ? 0.5 : (r.nilaiRapotAuto - minFullBase) / spanBase;
+        target = Math.round(floor100 + ratio * (topTarget - floor100));
+      }
+      target = Math.round(clamp(target, floor100, maxBound));
+      fullTargets.set(r.id, target);
+    }
+
+    // Terapkan komponen Versi 3 ke kelompok 100% terlebih dahulu untuk mendapatkan minFullRapot aktual
+    for (const r of fullGroup) {
+      const target = fullTargets.get(r.id) ?? r.nilaiRapotAuto;
+      const baseScores = baseMap.get(r.id)!;
+      const applied = buildAutoComponentsForTarget(r, baseScores, target, config, {
+        minAllowed: floor100,
+        maxAllowed: maxBound,
+      });
+      Object.assign(r, applied);
+      if (applied.nilaiRapotAuto < minFullRapot) {
+        minFullRapot = applied.nilaiRapotAuto;
+      }
+    }
+  }
+
+  // 2) Hitung target untuk kelompok kehadiran <= 99% (wajib strictly < minFullRapot jika ada siswa 100%)
+  if (nonFullGroup.length > 0) {
+    const hasFull = fullGroup.length > 0;
+    const ceilingNonFull = hasFull ? Math.max(minBound, minFullRapot - 1) : maxBound;
+
+    // Skor kandidat berbasis nilai yang diupload (80%) + rasio kehadiran (<100%, bobot 20%)
+    const candidates = nonFullGroup.map((r) => {
+      const attFactor = clamp(r.persentaseKehadiran / 100, 0, 0.99);
+      const rawCandidate = r.nilaiRapotAuto * (0.8 + 0.2 * attFactor);
+      return { r, rawCandidate };
+    });
+
+    const maxCandidate = Math.max(...candidates.map((c) => c.rawCandidate));
+    const minCandidate = Math.min(...candidates.map((c) => c.rawCandidate));
+
+    for (const { r, rawCandidate } of candidates) {
+      let target: number;
+      if (!hasFull || maxCandidate <= ceilingNonFull) {
+        target = Math.round(clamp(rawCandidate, minBound, ceilingNonFull));
+      } else {
+        // Skala proporsional agar nilai tertinggi <100% tepat berada di bawah nilai terendah 100%, tetap mempertahankan urutan upload & kehadiran
+        const denom = Math.max(1, maxCandidate - Math.min(minBound, minCandidate));
+        const baseFloor = Math.min(minBound, minCandidate);
+        const norm = clamp((rawCandidate - baseFloor) / denom, 0, 1);
+        target = Math.round(minBound + norm * Math.max(0, ceilingNonFull - minBound));
+      }
+      target = Math.round(clamp(target, minBound, ceilingNonFull));
+
+      const baseScores = baseMap.get(r.id)!;
+      const applied = buildAutoComponentsForTarget(r, baseScores, target, config, {
+        minAllowed: minBound,
+        maxAllowed: ceilingNonFull,
+      });
+      Object.assign(r, applied);
+    }
+  }
+
+  return baseReports;
 }

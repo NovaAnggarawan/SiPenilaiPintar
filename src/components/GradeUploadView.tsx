@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -18,7 +18,7 @@ import {
   parseGradeSpreadsheet,
   type ParsedGradeRow,
 } from '../utils/fileParsers';
-import { computeStudentReport } from '../utils/formulaEngine';
+import { computeAllStudentReports } from '../utils/formulaEngine';
 
 interface GradeUploadViewProps {
   attendanceRecords: AttendanceMasterRecord[];
@@ -71,6 +71,42 @@ export function GradeUploadView({
 
   const attendanceByNis = new Map(attendanceRecords.map((a) => [a.nis.trim(), a]));
   const attendanceByNisn = new Map(attendanceRecords.map((a) => [a.nisn.trim(), a]));
+
+  const previewReports = useMemo(() => {
+    if (parsedRows.length === 0) return [];
+    const byNis = new Map(attendanceRecords.map((a) => [a.nis.trim(), a]));
+    const byNisn = new Map(attendanceRecords.map((a) => [a.nisn.trim(), a]));
+    const records = parsedRows.map((r, idx) => {
+      const att =
+        (r.nis ? byNis.get(r.nis) : undefined) ||
+        (r.nisn ? byNisn.get(r.nisn) : undefined);
+      return {
+        id: `prev-${idx}`,
+        nis: r.nis,
+        nisn: r.nisn,
+        nama: att?.nama || r.nama,
+        kelas: att?.kelas || r.kelas,
+        jenisKelamin: att?.jenisKelamin || r.jenisKelamin || 'L',
+        totalKehadiran: att ? att.totalKehadiran : r.totalKehadiran ?? 0,
+        sakit: att?.sakit ?? r.sakit ?? 0,
+        izin: att?.izin ?? r.izin ?? 0,
+        alpa: att ? att.alpa : r.alpa ?? 0,
+        attendanceSource: att ? att.source : 'Dari File Upload',
+        lastAttendanceSync: '',
+        tp1Praktek: r.tp1Praktek,
+        tp1Formatif: r.tp1Formatif,
+        tp2Praktek: r.tp2Praktek,
+        tp2Formatif: r.tp2Formatif,
+        tp3Praktek: r.tp3Praktek,
+        tp3Formatif: r.tp3Formatif,
+        tp4Praktek: r.tp4Praktek,
+        tp4Formatif: r.tp4Formatif,
+        nilaiSas: r.nilaiSas,
+        uploadedAt: null,
+      };
+    });
+    return computeAllStudentReports(records, formulaConfig);
+  }, [parsedRows, attendanceRecords, formulaConfig]);
 
   async function handleFileSelect(file: File) {
     setErrorMsg('');
@@ -502,35 +538,8 @@ export function GradeUploadView({
                     (r.nis ? attendanceByNis.get(r.nis) : undefined) ||
                     (r.nisn ? attendanceByNisn.get(r.nisn) : undefined);
                   const totalHadir = att ? att.totalKehadiran : r.totalKehadiran ?? 0;
-                  const alpa = att ? att.alpa : r.alpa ?? 0;
-                  const preview = computeStudentReport(
-                    {
-                      id: `prev-${idx}`,
-                      nis: r.nis,
-                      nisn: r.nisn,
-                      nama: att?.nama || r.nama,
-                      kelas: att?.kelas || r.kelas,
-                      jenisKelamin: att?.jenisKelamin || r.jenisKelamin || 'L',
-                      totalKehadiran: totalHadir,
-                      sakit: att?.sakit ?? r.sakit ?? 0,
-                      izin: att?.izin ?? r.izin ?? 0,
-                      alpa,
-                      attendanceSource: att ? att.source : 'Dari File Upload',
-                      lastAttendanceSync: '',
-                      tp1Praktek: r.tp1Praktek,
-                      tp1Formatif: r.tp1Formatif,
-                      tp2Praktek: r.tp2Praktek,
-                      tp2Formatif: r.tp2Formatif,
-                      tp3Praktek: r.tp3Praktek,
-                      tp3Formatif: r.tp3Formatif,
-                      tp4Praktek: r.tp4Praktek,
-                      tp4Formatif: r.tp4Formatif,
-                      nilaiSas: r.nilaiSas,
-                      uploadedAt: null,
-                    },
-                    formulaConfig,
-                    idx
-                  );
+                  const preview = previewReports[idx];
+                  if (!preview) return null;
                   return (
                     <tr key={`${r.nis}-${idx}`} className="group hover:bg-slate-50">
                       <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-4 py-2.5 font-sans font-medium text-slate-900 min-w-[180px] whitespace-nowrap border-r border-slate-300 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
@@ -573,7 +582,10 @@ export function GradeUploadView({
                       <td className="px-3 py-2.5 text-right text-slate-700">
                         {preview.nilaiSas}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-bold text-teal-800">
+                      <td
+                        className="px-4 py-2.5 text-right font-bold text-teal-800 whitespace-nowrap"
+                        title={`V1: ${preview.nilaiRapot} · V2 Asli: ${preview.nilaiRapotAsli} · V3 Otomatis 100%: ${preview.nilaiRapotAuto}`}
+                      >
                         {preview.nilaiRapot}
                       </td>
                     </tr>

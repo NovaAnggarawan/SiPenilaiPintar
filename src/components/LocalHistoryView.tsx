@@ -203,6 +203,8 @@ export function LocalHistoryView({
                     <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium border border-slate-200 bg-slate-50 text-slate-700 rounded">
                       {item.gradingVersion === 'raw'
                         ? 'Versi 2: Nilai Asli Upload'
+                        : item.gradingVersion === 'attendance_rank'
+                        ? 'Versi 3: Otomatis Kehadiran (100% Tertinggi)'
                         : 'Versi 1: Pembobotan Kehadiran'}
                     </span>
                   </div>

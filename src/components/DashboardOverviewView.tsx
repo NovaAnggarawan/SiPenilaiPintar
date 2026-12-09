@@ -41,7 +41,15 @@ export function DashboardOverviewView({
   onNavigateTab,
 }: DashboardOverviewViewProps) {
   const isWeighted = gradingVersion === 'weighted';
+  const isRaw = gradingVersion === 'raw';
+  const isAutoRank = gradingVersion === 'attendance_rank';
   const [syncing, setSyncing] = useState(false);
+
+  const getActiveRapot = (r: ComputedStudentReport) =>
+    isWeighted ? r.nilaiRapot : isAutoRank ? r.nilaiRapotAuto : r.nilaiRapotAsli;
+
+  const getActiveDiff = (r: ComputedStudentReport) =>
+    isWeighted ? r.selisihKonversi : isAutoRank ? r.selisihAuto : 0;
 
   const availableClasses = useMemo(() => {
     const set = new Set(reports.map((r) => r.kelas));
@@ -65,7 +73,8 @@ export function DashboardOverviewView({
       };
     }
     const sumRapot = filteredReports.reduce(
-      (acc, r) => acc + (isWeighted ? r.nilaiRapot : r.nilaiRapotAsli),
+      (acc, r) =>
+        acc + (isWeighted ? r.nilaiRapot : isAutoRank ? r.nilaiRapotAuto : r.nilaiRapotAsli),
       0
     );
     const sumAkademik = filteredReports.reduce((acc, r) => acc + r.nilaiRapotAsli, 0);
@@ -86,7 +95,7 @@ export function DashboardOverviewView({
       izinSakitCount,
       alpaCount,
     };
-  }, [filteredReports, isWeighted]);
+  }, [filteredReports, isWeighted, isAutoRank]);
 
   const classBreakdown = useMemo(() => {
     const map = new Map<string, ComputedStudentReport[]>();
@@ -108,6 +117,9 @@ export function DashboardOverviewView({
         const avgWeighted = Math.round(
           list.reduce((sum, item) => sum + item.nilaiRapot, 0) / count
         );
+        const avgAuto = Math.round(
+          list.reduce((sum, item) => sum + item.nilaiRapotAuto, 0) / count
+        );
         const alpaStudents = list.filter((item) => item.alpa > 0).length;
         return {
           kelas,
@@ -115,6 +127,7 @@ export function DashboardOverviewView({
           avgHadir,
           avgAsli,
           avgWeighted,
+          avgAuto,
           alpaStudents,
         };
       });
@@ -123,10 +136,14 @@ export function DashboardOverviewView({
   const chartSamples = useMemo(() => {
     if (filteredReports.length <= 9) return filteredReports;
     const sortedByRapot = [...filteredReports].sort((a, b) =>
-      isWeighted ? b.nilaiRapot - a.nilaiRapot : b.nilaiRapotAsli - a.nilaiRapotAsli
+      isWeighted
+        ? b.nilaiRapot - a.nilaiRapot
+        : isAutoRank
+        ? b.nilaiRapotAuto - a.nilaiRapotAuto
+        : b.nilaiRapotAsli - a.nilaiRapotAsli
     );
     return [...sortedByRapot.slice(0, 6), ...sortedByRapot.slice(-3)];
-  }, [filteredReports, isWeighted]);
+  }, [filteredReports, isWeighted, isAutoRank]);
 
   async function handleSync() {
     setSyncing(true);
@@ -193,16 +210,19 @@ export function DashboardOverviewView({
         </div>
       </div>
 
-      {/* Pemilih 2 Versi & Filter Kelas */}
+      {/* Pemilih 3 Versi & Filter Kelas */}
       <div className="bg-white border border-slate-200 rounded-lg p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-[240px] flex-1">
           <p className="text-xs font-semibold text-slate-900">
             Versi Perhitungan Aktif
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
-            {isWeighted
-              ? 'Versi 1 aktif: Praktek & Formatif disesuaikan dengan skor kehadiran sebelum digabungkan ke Nilai Rapot.'
-              : 'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa pembobotan kehadiran.'}
+            {isWeighted &&
+              'Versi 1 aktif: Praktek & Formatif disesuaikan dengan skor kehadiran sebelum digabungkan ke Nilai Rapot.'}
+            {isRaw &&
+              'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa pembobotan kehadiran.'}
+            {isAutoRank &&
+              'Versi 3 aktif: Nilai otomatis berbasis upload & kehadiran — siswa kehadiran 100% selalu paling tinggi di atas siswa kehadiran ≤99%.'}
           </p>
         </div>
 
@@ -237,12 +257,23 @@ export function DashboardOverviewView({
               type="button"
               onClick={() => onChangeGradingVersion('raw')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                !isWeighted
+                isRaw
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-700 hover:bg-white hover:text-slate-900'
               }`}
             >
               Versi 2: Nilai Asli Upload
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeGradingVersion('attendance_rank')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                isAutoRank
+                  ? 'bg-indigo-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              Versi 3: Otomatis Kehadiran (100% Tertinggi)
             </button>
           </div>
         </div>
@@ -276,20 +307,22 @@ export function DashboardOverviewView({
           <p className="text-xs font-medium text-slate-500">
             {isWeighted
               ? 'Rata-rata Nilai Rapot (Pembobotan)'
+              : isAutoRank
+              ? 'Rata-rata Nilai Rapot (Otomatis Kehadiran)'
               : 'Rata-rata Nilai Rapot (Asli Upload)'}
           </p>
           <div className="mt-2 flex items-baseline gap-2.5">
             <span className="text-2xl font-bold font-mono-num text-slate-900">
               {stats.avgRapot}
             </span>
-            {isWeighted && (
+            {!isRaw && (
               <span className="text-xs font-mono-num text-slate-500">
                 vs {stats.avgAkademik} asli
               </span>
             )}
           </div>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            {isWeighted ? (
+            {!isRaw ? (
               <>
                 Selisih rata-rata:{' '}
                 <span
@@ -315,7 +348,7 @@ export function DashboardOverviewView({
             <span className="text-xl font-bold font-mono-num text-emerald-700">
               {stats.fullCount}
             </span>
-            <span className="text-xs text-slate-600">Penuh</span>
+            <span className="text-xs text-slate-600">Penuh (100%)</span>
             <span className="text-slate-300">·</span>
             <span className="text-lg font-semibold font-mono-num text-amber-700">
               {stats.izinSakitCount}
@@ -328,9 +361,11 @@ export function DashboardOverviewView({
             <span className="text-xs text-slate-600">Alpa</span>
           </div>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            {isWeighted
-              ? `Skor Hadir Maks ${formulaConfig.maxNilaiKehadiran} · Porsi ${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli`
-              : 'Kehadiran tidak memengaruhi nilai pada Versi 2'}
+            {isWeighted &&
+              `Skor Hadir Maks ${formulaConfig.maxNilaiKehadiran} · Porsi ${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli`}
+            {isRaw && 'Kehadiran tidak memengaruhi nilai pada Versi 2'}
+            {isAutoRank &&
+              'Siswa 100% dijamin lebih tinggi dari seluruh siswa ≤99%'}
           </p>
         </div>
 
@@ -343,6 +378,10 @@ export function DashboardOverviewView({
             {isWeighted ? (
               <>
                 Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→{formulaConfig.maxNilaiPraktekFormatif}{' '}
+              </>
+            ) : isAutoRank ? (
+              <>
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Prioritas 100% &gt; ≤99% berbasis nilai upload{' '}
               </>
             ) : (
               <>
@@ -413,14 +452,16 @@ export function DashboardOverviewView({
                       <th className="px-4 py-2.5 text-right font-semibold">Jumlah Siswa</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Kehadiran</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Siswa Ada Alpa</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Rata Rapot Asli</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Rata Rapot Pembobotan</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Rapot Asli (V2)</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Pembobotan (V1)</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Otomatis 100% (V3)</th>
                       <th className="px-5 py-2.5 text-right font-semibold">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {classBreakdown.map((cls) => {
-                      const diff = cls.avgWeighted - cls.avgAsli;
+                      const diffV1 = cls.avgWeighted - cls.avgAsli;
+                      const diffV3 = cls.avgAuto - cls.avgAsli;
                       return (
                         <tr key={cls.kelas} className="hover:bg-slate-50 transition-colors">
                           <td className="px-5 py-3 font-semibold text-slate-900">
@@ -442,10 +483,20 @@ export function DashboardOverviewView({
                             {cls.avgWeighted}{' '}
                             <span
                               className={`text-[11px] font-medium ${
-                                diff >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                                diffV1 >= 0 ? 'text-emerald-700' : 'text-rose-700'
                               }`}
                             >
-                              ({diff >= 0 ? `+${diff}` : diff})
+                              ({diffV1 >= 0 ? `+${diffV1}` : diffV1})
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-num font-bold text-indigo-900">
+                            {cls.avgAuto}{' '}
+                            <span
+                              className={`text-[11px] font-medium ${
+                                diffV3 >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              ({diffV3 >= 0 ? `+${diffV3}` : diffV3})
                             </span>
                           </td>
                           <td className="px-5 py-3 text-right">
@@ -476,12 +527,16 @@ export function DashboardOverviewView({
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
                     {isWeighted
-                      ? 'Visualisasi Transparansi Konversi: Nilai Asli vs Nilai Rapot (Pembobotan)'
-                      : 'Ringkasan Nilai Rapot Versi Asli Upload (Tanpa Pembobotan Kehadiran)'}
+                      ? 'Visualisasi Transparansi Konversi: Nilai Asli vs Nilai Rapot (Versi 1 Pembobotan)'
+                      : isAutoRank
+                      ? 'Visualisasi Nilai Otomatis Kehadiran: Nilai Asli vs Versi 3 (100% Tertinggi)'
+                      : 'Ringkasan Nilai Rapot Versi 2 Asli Upload (Tanpa Pembobotan Kehadiran)'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {isWeighted
                       ? 'Klik nama siswa untuk melihat rincian perhitungannya.'
+                      : isAutoRank
+                      ? 'Siswa dengan kehadiran 100% dipastikan lebih tinggi daripada siswa kehadiran ≤99% berbasis nilai upload.'
                       : 'Menampilkan nilai rapot murni dari Praktek, Formatif, dan SAS yang diupload.'}
                   </p>
                 </div>
@@ -490,77 +545,89 @@ export function DashboardOverviewView({
                     <span className="w-2.5 h-2.5 bg-slate-300 inline-block rounded-xs" />
                     Nilai Rapot Asli
                   </span>
-                  {isWeighted && (
+                  {!isRaw && (
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-teal-700 inline-block rounded-xs" />
-                      Nilai Rapot (Pembobotan Hadir)
+                      <span
+                        className={`w-2.5 h-2.5 inline-block rounded-xs ${
+                          isAutoRank ? 'bg-indigo-700' : 'bg-teal-700'
+                        }`}
+                      />
+                      {isAutoRank ? 'Nilai Rapot Versi 3 (Otomatis 100%)' : 'Nilai Rapot (Pembobotan Hadir)'}
                     </span>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-3 pt-1">
-                {chartSamples.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => onSelectStudent(s)}
-                    className="text-left group py-1.5 border-b border-slate-100 hover:bg-slate-50/70 rounded px-1.5 -mx-1.5 transition-colors"
-                  >
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-medium text-slate-800 truncate max-w-[165px] group-hover:text-teal-800">
-                        {s.nama}
-                      </span>
-                      <span className="font-mono-num text-[11px] text-slate-500 shrink-0">
-                        Hadir {s.persentaseKehadiran}% · A:{s.alpa}
-                        {isWeighted && (
-                          <>
-                            {' · '}
-                            <span
-                              className={
-                                s.selisihKonversi >= 0
-                                  ? 'text-emerald-700 font-semibold'
-                                  : 'text-rose-700 font-semibold'
-                              }
-                            >
-                              {s.selisihKonversi >= 0
-                                ? `+${s.selisihKonversi}`
-                                : s.selisihKonversi}
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-slate-100 rounded-xs overflow-hidden">
-                          <div
-                            className={`h-full ${isWeighted ? 'bg-slate-300' : 'bg-slate-800'}`}
-                            style={{ width: `${Math.min(100, s.nilaiRapotAsli)}%` }}
-                          />
-                        </div>
-                        <span className="w-8 text-right text-[11px] font-mono-num text-slate-600 font-semibold">
-                          {s.nilaiRapotAsli}
+                {chartSamples.map((s) => {
+                  const activeScore = getActiveRapot(s);
+                  const activeDiff = getActiveDiff(s);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => onSelectStudent(s)}
+                      className="text-left group py-1.5 border-b border-slate-100 hover:bg-slate-50/70 rounded px-1.5 -mx-1.5 transition-colors"
+                    >
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-medium text-slate-800 truncate max-w-[165px] group-hover:text-teal-800">
+                          {s.nama}
+                        </span>
+                        <span className="font-mono-num text-[11px] text-slate-500 shrink-0">
+                          Hadir {s.persentaseKehadiran}% · A:{s.alpa}
+                          {!isRaw && (
+                            <>
+                              {' · '}
+                              <span
+                                className={
+                                  activeDiff >= 0
+                                    ? 'text-emerald-700 font-semibold'
+                                    : 'text-rose-700 font-semibold'
+                                }
+                              >
+                                {activeDiff >= 0 ? `+${activeDiff}` : activeDiff}
+                              </span>
+                            </>
+                          )}
                         </span>
                       </div>
-                      {isWeighted && (
+                      <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <div className="flex-1 h-2 bg-slate-100 rounded-xs overflow-hidden">
+                          <div className="flex-1 h-1.5 bg-slate-100 rounded-xs overflow-hidden">
                             <div
-                              className={`h-full ${
-                                s.selisihKonversi >= 0 ? 'bg-teal-700' : 'bg-rose-600'
-                              }`}
-                              style={{ width: `${Math.min(100, s.nilaiRapot)}%` }}
+                              className={`h-full ${!isRaw ? 'bg-slate-300' : 'bg-slate-800'}`}
+                              style={{ width: `${Math.min(100, s.nilaiRapotAsli)}%` }}
                             />
                           </div>
-                          <span className="w-8 text-right text-[11px] font-mono-num font-bold text-slate-900">
-                            {s.nilaiRapot}
+                          <span className="w-8 text-right text-[11px] font-mono-num text-slate-600 font-semibold">
+                            {s.nilaiRapotAsli}
                           </span>
                         </div>
-                      )}
-                    </div>
-                  </button>
-                ))}
+                        {!isRaw && (
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-2 bg-slate-100 rounded-xs overflow-hidden">
+                              <div
+                                className={`h-full ${
+                                  isAutoRank
+                                    ? s.persentaseKehadiran >= 100
+                                      ? 'bg-indigo-700'
+                                      : 'bg-amber-600'
+                                    : activeDiff >= 0
+                                    ? 'bg-teal-700'
+                                    : 'bg-rose-600'
+                                }`}
+                                style={{ width: `${Math.min(100, activeScore)}%` }}
+                              />
+                            </div>
+                            <span className="w-8 text-right text-[11px] font-mono-num font-bold text-slate-900">
+                              {activeScore}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

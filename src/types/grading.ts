@@ -2,7 +2,7 @@ export type JenisKelamin = 'L' | 'P';
 
 export type TpStatus = 'T' | 'R' | '';
 
-export type GradingVersion = 'weighted' | 'raw';
+export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank';
 
 export interface StudentRecord {
   id: string;
@@ -130,6 +130,27 @@ export interface ComputedStudentReport extends StudentRecord {
   nilaiRapotAsliSebelumClamp: number;
   nilaiRapotAsli: number;
   ketercapaianTpAsli: TpAchievementResult;
+  // Versi 3: Nilai Otomatis Prioritas Kehadiran (100% tertinggi, <100% di bawahnya, berbasis nilai upload)
+  tp1PraktekAuto: number;
+  tp1FormatifAuto: number;
+  tp2PraktekAuto: number;
+  tp2FormatifAuto: number;
+  tp3PraktekAuto: number;
+  tp3FormatifAuto: number;
+  tp4PraktekAuto: number;
+  tp4FormatifAuto: number;
+  tp1Auto: number;
+  tp2Auto: number;
+  tp3Auto: number;
+  tp4Auto: number;
+  rataRataTpAuto: number;
+  nilaiSasAuto: number;
+  kontribusiTpAuto: number;
+  kontribusiSasAuto: number;
+  nilaiRapotAutoSebelumClamp: number;
+  nilaiRapotAuto: number;
+  selisihAuto: number;
+  ketercapaianTpAuto: TpAchievementResult;
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
   kategoriKehadiran: 'Sangat Rajin' | 'Baik' | 'Perlu Perhatian';
   ketercapaianTp: TpAchievementResult;

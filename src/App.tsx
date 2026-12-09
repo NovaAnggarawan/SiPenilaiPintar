@@ -37,7 +37,7 @@ import type {
 } from './types/grading';
 import { localFallbackApi } from './utils/clientFallbackDb';
 import type { ParsedGradeRow } from './utils/fileParsers';
-import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from './utils/formulaEngine';
+import { computeAllStudentReports, DEFAULT_FORMULA_CONFIG } from './utils/formulaEngine';
 import { exportToExcel } from './utils/reportExporters';
 
 type WorkspaceTab = 'dashboard' | 'ledger' | 'upload' | 'formula' | 'attendance' | 'history';
@@ -162,7 +162,7 @@ export default function App() {
   }, [fetchState]);
 
   const computedReports = useMemo<ComputedStudentReport[]>(() => {
-    return students.map((s, idx) => computeStudentReport(s, formulaConfig, idx));
+    return computeAllStudentReports(students, formulaConfig);
   }, [students, formulaConfig]);
 
   const selectedStudent = useMemo(
