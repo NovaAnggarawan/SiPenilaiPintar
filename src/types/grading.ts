@@ -40,6 +40,17 @@ export interface SchoolMeta {
   kepalaSekolah: string;
 }
 
+export interface ClassAttendanceFormulaOverride {
+  hariEfektif?: number;
+  maxNilaiKehadiran?: number;
+  bobotKehadiranKomponen?: number;
+  bobotNilaiAsliKomponen?: number;
+  bobotHadir?: number;
+  bobotSakit?: number;
+  bobotIzin?: number;
+  bobotAlpa?: number;
+}
+
 export interface FormulaConfig {
   hariEfektif: number; // Total Pertemuan (default 120)
   bobotTP: number; // % Bobot Rata-rata Keseluruhan TP pada Nilai Rapot (default 60)
@@ -59,6 +70,7 @@ export interface FormulaConfig {
   bobotIzin: number; // pengali I (default 0.7)
   bobotAlpa: number; // pengali A (default 0.5)
   schoolMeta: SchoolMeta;
+  classOverrides?: Record<string, ClassAttendanceFormulaOverride>;
 }
 
 export interface TpAchievementResult {
@@ -74,6 +86,8 @@ export interface TpAchievementResult {
 
 export interface ComputedStudentReport extends StudentRecord {
   no: number;
+  effectiveHariEfektif: number;
+  hasClassOverride: boolean;
   rasioKehadiran: number; // 0..1
   persentaseKehadiran: number; // bilangan bulat 0..100
   nilaiKehadiran: number; // bilangan bulat dari (((H*1)+(S*0.8)+(I*0.7)+(A*0.5))/Total)*90

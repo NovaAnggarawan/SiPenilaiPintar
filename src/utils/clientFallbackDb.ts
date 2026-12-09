@@ -15,7 +15,11 @@ import type {
   UploadMatchDiagnostic,
 } from '../types/grading';
 import type { ParsedGradeRow } from './fileParsers';
-import { DEFAULT_FORMULA_CONFIG, normalizeFormulaConfig } from './formulaEngine';
+import {
+  DEFAULT_FORMULA_CONFIG,
+  normalizeFormulaConfig,
+  resolveEffectiveFormulaForClass,
+} from './formulaEngine';
 
 const STORAGE_KEY = 'sinilai_hadir_db_v2';
 const CLEARED_FLAG_KEY = 'sinilai_hadir_cleared_v1';
@@ -298,7 +302,10 @@ export const localFallbackApi = {
           kelas: String(row.kelas ?? 'X-A').trim(),
           jenisKelamin: normalizeGender(row.jenisKelamin ?? 'L'),
           totalKehadiran: Math.min(
-            db.formulaConfig.hariEfektif,
+            resolveEffectiveFormulaForClass(
+              db.formulaConfig,
+              String(row.kelas ?? 'X-A').trim()
+            ).config.hariEfektif,
             normalizeCount(row.totalKehadiran ?? 0)
           ),
           sakit: normalizeCount(row.sakit ?? 0),
@@ -477,9 +484,13 @@ export const localFallbackApi = {
     const kelas = String(body.kelas ?? 'X-A').trim();
     const jenisKelamin = normalizeGender(body.jenisKelamin ?? 'L');
     const attIdx = db.attendanceMaster.findIndex((a) => a.nis === nis);
+    const classHariEfektif = resolveEffectiveFormulaForClass(
+      db.formulaConfig,
+      kelas
+    ).config.hariEfektif;
     const totalKehadiran = Math.min(
-      db.formulaConfig.hariEfektif,
-      normalizeCount(body.totalKehadiran ?? db.formulaConfig.hariEfektif)
+      classHariEfektif,
+      normalizeCount(body.totalKehadiran ?? classHariEfektif)
     );
     const attRecord: AttendanceMasterRecord = {
       nis,
@@ -623,7 +634,13 @@ export const localFallbackApi = {
       ...db.attendanceMaster[idx],
       totalKehadiran:
         patch.totalKehadiran !== undefined
-          ? Math.min(db.formulaConfig.hariEfektif, normalizeCount(patch.totalKehadiran))
+          ? Math.min(
+              resolveEffectiveFormulaForClass(
+                db.formulaConfig,
+                db.attendanceMaster[idx].kelas
+              ).config.hariEfektif,
+              normalizeCount(patch.totalKehadiran)
+            )
           : db.attendanceMaster[idx].totalKehadiran,
       sakit: patch.sakit !== undefined ? normalizeCount(patch.sakit) : db.attendanceMaster[idx].sakit,
       izin: patch.izin !== undefined ? normalizeCount(patch.izin) : db.attendanceMaster[idx].izin,

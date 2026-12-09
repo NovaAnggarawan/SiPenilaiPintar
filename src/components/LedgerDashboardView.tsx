@@ -17,6 +17,7 @@ import type {
 import {
   calcAttendanceScoreRaw,
   calcTpAvgWithAttendance,
+  resolveEffectiveFormulaForClass,
 } from '../utils/formulaEngine';
 import { exportToExcel, exportToPdf } from '../utils/reportExporters';
 
@@ -713,10 +714,10 @@ export function LedgerDashboardView({
                       </td>
                       <td
                         className="px-2.5 py-2 text-right font-mono-num border-r border-slate-100 whitespace-nowrap"
-                        title={`H:${r.totalKehadiran} S:${r.sakit} I:${r.izin} A:${r.alpa} -> Skor Kehadiran: ${r.nilaiKehadiran}/${formulaConfig.maxNilaiKehadiran}`}
+                        title={`H:${r.totalKehadiran}/${r.effectiveHariEfektif} S:${r.sakit} I:${r.izin} A:${r.alpa} -> Skor Kehadiran: ${r.nilaiKehadiran}${r.hasClassOverride ? ` (Khusus ${r.kelas})` : ''}`}
                       >
                         <span className="font-semibold text-slate-900">
-                          {r.totalKehadiran}/{formulaConfig.hariEfektif}
+                          {r.totalKehadiran}/{r.effectiveHariEfektif}
                         </span>{' '}
                         <span
                           className={`text-[10px] ${
@@ -735,12 +736,16 @@ export function LedgerDashboardView({
 
                       {/* TP 1..4 */}
                       {tpPairs.map((tp) => {
+                        const classFormula = resolveEffectiveFormulaForClass(
+                          formulaConfig,
+                          r.kelas
+                        ).config;
                         const nilaiKehadiranRaw = calcAttendanceScoreRaw(
-                          Math.min(formulaConfig.hariEfektif, Math.max(0, r.totalKehadiran)),
+                          Math.min(classFormula.hariEfektif, Math.max(0, r.totalKehadiran)),
                           r.sakit,
                           r.izin,
                           r.alpa,
-                          formulaConfig
+                          classFormula
                         );
                         const liveAvg = isEditing
                           ? isWeighted
@@ -748,7 +753,7 @@ export function LedgerDashboardView({
                                 editScores[tp.pKey],
                                 editScores[tp.fKey],
                                 nilaiKehadiranRaw,
-                                formulaConfig
+                                classFormula
                               ).rataTp
                             : Math.round((editScores[tp.pKey] + editScores[tp.fKey]) / 2)
                           : isWeighted

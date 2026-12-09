@@ -6,6 +6,7 @@ import type {
   FormulaConfig,
   GradingVersion,
 } from '../types/grading';
+import { resolveEffectiveFormulaForClass } from './formulaEngine';
 
 function formatDateId(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
@@ -119,7 +120,7 @@ export function exportToExcel(
       r.nama,
       r.kelas,
       r.jenisKelamin,
-      `${r.totalKehadiran}/${config.hariEfektif} (${r.persentaseKehadiran}%)`,
+      `${r.totalKehadiran}/${r.effectiveHariEfektif} (${r.persentaseKehadiran}%)`,
       fmtInt(isWeighted ? r.tp1PraktekHadir : r.tp1Praktek),
       fmtInt(isWeighted ? r.tp1FormatifHadir : r.tp1Formatif),
       fmtInt(isWeighted ? r.tp1 : r.tp1Pure),
@@ -357,7 +358,7 @@ export function exportToPdf(
         r.nama,
         r.kelas,
         r.jenisKelamin,
-        `${r.totalKehadiran}/${config.hariEfektif} (${r.persentaseKehadiran}%)`,
+        `${r.totalKehadiran}/${r.effectiveHariEfektif} (${r.persentaseKehadiran}%)`,
         fmtInt(isWeighted ? r.tp1PraktekHadir : r.tp1Praktek),
         fmtInt(isWeighted ? r.tp1FormatifHadir : r.tp1Formatif),
         fmtInt(isWeighted ? r.tp1 : r.tp1Pure),
@@ -461,6 +462,7 @@ export function exportSingleStudentPdf(
 ) {
   const isWeighted = version === 'weighted';
   const activeKet = isWeighted ? report.ketercapaianTp : report.ketercapaianTpAsli;
+  const { config: classConfig } = resolveEffectiveFormulaForClass(config, report.kelas);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const { schoolMeta } = config;
 
@@ -501,11 +503,11 @@ export function exportSingleStudentPdf(
       ],
       [
         'Total Kehadiran',
-        `: ${report.totalKehadiran} / ${config.hariEfektif} hari (${report.persentaseKehadiran}%)`,
+        `: ${report.totalKehadiran} / ${classConfig.hariEfektif} hari (${report.persentaseKehadiran}%)`,
         'Rincian Absen',
         `: S: ${report.sakit} · I: ${report.izin} · A: ${report.alpa}`,
       ],
-      ['Tier Kedisiplinan', `: ${report.tierLabel}`, 'Nilai Kosong/0', `: ${config.nilaiMinimalKosongNol}-${config.nilaiMaksimalKosong} (sesuai hadir)`],
+      ['Tier Kedisiplinan', `: ${report.tierLabel}`, 'Nilai Kosong/0', `: ${classConfig.nilaiMinimalKosongNol}-${classConfig.nilaiMaksimalKosong} (sesuai hadir)`],
     ],
     columnStyles: {
       0: { fontStyle: 'bold', cellWidth: 34 },
@@ -620,7 +622,7 @@ export function exportSingleStudentPdf(
         ? [
             [
               'Skor Kehadiran',
-              `((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif})*${config.maxNilaiKehadiran}`,
+              `((H*${classConfig.bobotHadir}+S*${classConfig.bobotSakit}+I*${classConfig.bobotIzin}+A*${classConfig.bobotAlpa})/${classConfig.hariEfektif})*${classConfig.maxNilaiKehadiran}`,
               String(fmtInt(report.nilaiKehadiran)),
             ],
           ]

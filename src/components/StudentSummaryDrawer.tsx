@@ -4,6 +4,7 @@ import type {
   FormulaConfig,
   GradingVersion,
 } from '../types/grading';
+import { resolveEffectiveFormulaForClass } from '../utils/formulaEngine';
 import { exportSingleStudentPdf } from '../utils/reportExporters';
 
 interface StudentSummaryDrawerProps {
@@ -22,6 +23,10 @@ export function StudentSummaryDrawer({
   if (!student) return null;
   const isWeighted = gradingVersion === 'weighted';
   const activeKet = isWeighted ? student.ketercapaianTp : student.ketercapaianTpAsli;
+  const { config: classConfig, hasOverride } = resolveEffectiveFormulaForClass(
+    config,
+    student.kelas
+  );
 
   const tpList = [
     {
@@ -149,7 +154,8 @@ export function StudentSummaryDrawer({
                   {student.persentaseKehadiran}%
                 </p>
                 <p className="text-xs font-mono-num text-slate-500 mt-0.5">
-                  {student.totalKehadiran}/{config.hariEfektif} hari
+                  {student.totalKehadiran}/{classConfig.hariEfektif} hari
+                  {hasOverride ? ` (Khusus ${student.kelas})` : ''}
                 </p>
               </div>
             </div>
@@ -162,30 +168,30 @@ export function StudentSummaryDrawer({
                 Data Integrasi Absensi &amp; Skor Kehadiran
               </h3>
               <span className="text-xs font-mono-num font-semibold text-teal-700">
-                Skor Kehadiran: {student.nilaiKehadiran}/{config.maxNilaiKehadiran}
+                Skor Kehadiran: {student.nilaiKehadiran}/{classConfig.maxNilaiKehadiran}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-3 border border-slate-200 rounded-lg p-4">
               <div>
-                <p className="text-xs text-slate-500">Hadir (×{config.bobotHadir})</p>
+                <p className="text-xs text-slate-500">Hadir (×{classConfig.bobotHadir})</p>
                 <p className="text-lg font-semibold font-mono-num text-emerald-700 mt-0.5">
                   {student.totalKehadiran}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Sakit (×{config.bobotSakit})</p>
+                <p className="text-xs text-slate-500">Sakit (×{classConfig.bobotSakit})</p>
                 <p className="text-lg font-semibold font-mono-num text-slate-700 mt-0.5">
                   {student.sakit}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Izin (×{config.bobotIzin})</p>
+                <p className="text-xs text-slate-500">Izin (×{classConfig.bobotIzin})</p>
                 <p className="text-lg font-semibold font-mono-num text-slate-700 mt-0.5">
                   {student.izin}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Alpa (×{config.bobotAlpa})</p>
+                <p className="text-xs text-slate-500">Alpa (×{classConfig.bobotAlpa})</p>
                 <p
                   className={`text-lg font-semibold font-mono-num mt-0.5 ${
                     student.alpa > 0 ? 'text-rose-700' : 'text-slate-700'
@@ -308,7 +314,7 @@ export function StudentSummaryDrawer({
                         Skor Kehadiran
                       </td>
                       <td className="px-4 py-2.5 text-slate-500">
-                        ((H×{config.bobotHadir}+S×{config.bobotSakit}+I×{config.bobotIzin}+A×{config.bobotAlpa})/{config.hariEfektif})×{config.maxNilaiKehadiran}
+                        ((H×{classConfig.bobotHadir}+S×{classConfig.bobotSakit}+I×{classConfig.bobotIzin}+A×{classConfig.bobotAlpa})/{classConfig.hariEfektif})×{classConfig.maxNilaiKehadiran}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium text-slate-900">
                         {student.nilaiKehadiran}

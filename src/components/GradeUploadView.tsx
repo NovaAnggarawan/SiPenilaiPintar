@@ -550,7 +550,7 @@ export function GradeUploadView({
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
-                        {totalHadir}/{formulaConfig.hariEfektif}
+                        {totalHadir}/{preview.effectiveHariEfektif}
                       </td>
                       <td className="px-2.5 py-2.5 text-right text-slate-700" title={`Awal: ${preview.tp1Raw}`}>
                         {preview.tp1}

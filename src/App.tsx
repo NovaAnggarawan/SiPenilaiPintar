@@ -170,6 +170,17 @@ export default function App() {
     [computedReports, selectedStudentId]
   );
 
+  const availableClasses = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of students) {
+      if (s.kelas?.trim()) set.add(s.kelas.trim());
+    }
+    for (const a of attendanceRecords) {
+      if (a.kelas?.trim()) set.add(a.kelas.trim());
+    }
+    return Array.from(set).sort();
+  }, [students, attendanceRecords]);
+
   async function handleSaveFormula(nextConfig: FormulaConfig) {
     if (useLocalFallbackRef.current) {
       applyServerState(localFallbackApi.saveFormula(nextConfig));
@@ -804,6 +815,7 @@ export default function App() {
               {activeTab === 'formula' && (
                 <FormulaConfigView
                   config={formulaConfig}
+                  availableClasses={availableClasses}
                   onSave={handleSaveFormula}
                 />
               )}
@@ -812,6 +824,7 @@ export default function App() {
                 <AttendanceDbView
                   records={attendanceRecords}
                   status={attendanceStatus}
+                  formulaConfig={formulaConfig}
                   onSyncInternal={handleSyncInternal}
                   onSyncExternalUrl={handleSyncExternalUrl}
                   onImportAttendance={handleImportAttendance}

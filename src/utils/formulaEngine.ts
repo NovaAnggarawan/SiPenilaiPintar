@@ -1,4 +1,5 @@
 import type {
+  ClassAttendanceFormulaOverride,
   ComputedStudentReport,
   FormulaConfig,
   StudentRecord,
@@ -32,6 +33,7 @@ export const DEFAULT_FORMULA_CONFIG: FormulaConfig = {
     guruPengampu: 'Drs. Hendra Wijaya, M.Pd.',
     kepalaSekolah: 'Hj. Siti Aminah, S.Pd., M.M.',
   },
+  classOverrides: {},
 };
 
 export function clamp(val: number, min: number, max: number): number {
@@ -119,6 +121,60 @@ export function normalizeFormulaConfig(
     return Number.isFinite(n) ? clamp(Math.round(n * 100) / 100, 0, 2) : fallback;
   };
 
+  const rawOverrides = incoming.classOverrides ?? base.classOverrides ?? {};
+  const classOverrides: Record<string, ClassAttendanceFormulaOverride> = {};
+  if (rawOverrides && typeof rawOverrides === 'object') {
+    for (const [rawKey, rawVal] of Object.entries(rawOverrides)) {
+      const clsKey = String(rawKey).trim();
+      if (!clsKey || !rawVal || typeof rawVal !== 'object') continue;
+      const cleanOverride: ClassAttendanceFormulaOverride = {};
+      if (rawVal.hariEfektif !== undefined && Number.isFinite(Number(rawVal.hariEfektif))) {
+        cleanOverride.hariEfektif = Math.max(1, Math.round(Number(rawVal.hariEfektif)));
+      }
+      if (
+        rawVal.maxNilaiKehadiran !== undefined &&
+        Number.isFinite(Number(rawVal.maxNilaiKehadiran))
+      ) {
+        cleanOverride.maxNilaiKehadiran = clamp(Math.round(Number(rawVal.maxNilaiKehadiran)), 1, 100);
+      }
+      if (
+        rawVal.bobotKehadiranKomponen !== undefined &&
+        Number.isFinite(Number(rawVal.bobotKehadiranKomponen))
+      ) {
+        cleanOverride.bobotKehadiranKomponen = clamp(
+          Math.round(Number(rawVal.bobotKehadiranKomponen)),
+          0,
+          100
+        );
+      }
+      if (
+        rawVal.bobotNilaiAsliKomponen !== undefined &&
+        Number.isFinite(Number(rawVal.bobotNilaiAsliKomponen))
+      ) {
+        cleanOverride.bobotNilaiAsliKomponen = clamp(
+          Math.round(Number(rawVal.bobotNilaiAsliKomponen)),
+          0,
+          100
+        );
+      }
+      if (rawVal.bobotHadir !== undefined) {
+        cleanOverride.bobotHadir = parseWeight(rawVal.bobotHadir, base.bobotHadir ?? 1);
+      }
+      if (rawVal.bobotSakit !== undefined) {
+        cleanOverride.bobotSakit = parseWeight(rawVal.bobotSakit, base.bobotSakit ?? 0.8);
+      }
+      if (rawVal.bobotIzin !== undefined) {
+        cleanOverride.bobotIzin = parseWeight(rawVal.bobotIzin, base.bobotIzin ?? 0.7);
+      }
+      if (rawVal.bobotAlpa !== undefined) {
+        cleanOverride.bobotAlpa = parseWeight(rawVal.bobotAlpa, base.bobotAlpa ?? 0.5);
+      }
+      if (Object.keys(cleanOverride).length > 0) {
+        classOverrides[clsKey] = cleanOverride;
+      }
+    }
+  }
+
   return {
     hariEfektif: Math.max(1, Number.isFinite(hariRaw) ? Math.round(hariRaw) : 120),
     bobotTP: clamp(Number.isFinite(bobotTpRaw) ? Math.round(bobotTpRaw) : 60, 0, 100),
@@ -153,6 +209,51 @@ export function normalizeFormulaConfig(
       ...base.schoolMeta,
       ...(incoming.schoolMeta || {}),
     },
+    classOverrides,
+  };
+}
+
+export function resolveEffectiveFormulaForClass(
+  config: FormulaConfig,
+  kelas: string
+): { config: FormulaConfig; hasOverride: boolean } {
+  const safeGlobal = normalizeFormulaConfig(config);
+  const overrides = safeGlobal.classOverrides ?? {};
+  const trimmed = String(kelas ?? '').trim();
+  if (!trimmed) {
+    return { config: safeGlobal, hasOverride: false };
+  }
+
+  let matchedOverride = overrides[trimmed];
+  if (!matchedOverride) {
+    const lower = trimmed.toLowerCase();
+    for (const [k, v] of Object.entries(overrides)) {
+      if (k.trim().toLowerCase() === lower) {
+        matchedOverride = v;
+        break;
+      }
+    }
+  }
+
+  if (!matchedOverride) {
+    return { config: safeGlobal, hasOverride: false };
+  }
+
+  return {
+    config: {
+      ...safeGlobal,
+      hariEfektif: matchedOverride.hariEfektif ?? safeGlobal.hariEfektif,
+      maxNilaiKehadiran: matchedOverride.maxNilaiKehadiran ?? safeGlobal.maxNilaiKehadiran,
+      bobotKehadiranKomponen:
+        matchedOverride.bobotKehadiranKomponen ?? safeGlobal.bobotKehadiranKomponen,
+      bobotNilaiAsliKomponen:
+        matchedOverride.bobotNilaiAsliKomponen ?? safeGlobal.bobotNilaiAsliKomponen,
+      bobotHadir: matchedOverride.bobotHadir ?? safeGlobal.bobotHadir,
+      bobotSakit: matchedOverride.bobotSakit ?? safeGlobal.bobotSakit,
+      bobotIzin: matchedOverride.bobotIzin ?? safeGlobal.bobotIzin,
+      bobotAlpa: matchedOverride.bobotAlpa ?? safeGlobal.bobotAlpa,
+    },
+    hasOverride: true,
   };
 }
 
@@ -389,7 +490,10 @@ export function computeStudentReport(
   config: FormulaConfig,
   index: number
 ): ComputedStudentReport {
-  const safeConfig = normalizeFormulaConfig(config);
+  const { config: safeConfig, hasOverride } = resolveEffectiveFormulaForClass(
+    config,
+    student.kelas
+  );
   const hariEfektif = safeConfig.hariEfektif;
   const totalKehadiranClamped = clamp(student.totalKehadiran, 0, hariEfektif);
   const rasioKehadiran = totalKehadiranClamped / hariEfektif;
@@ -506,6 +610,8 @@ export function computeStudentReport(
     tp4Formatif: t4.formatifResolved,
     nilaiSas: sasResolved,
     no: index + 1,
+    effectiveHariEfektif: hariEfektif,
+    hasClassOverride: hasOverride,
     rasioKehadiran,
     persentaseKehadiran,
     nilaiKehadiran,

@@ -7,16 +7,18 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
-import type { AttendanceDbStatus } from '../types/grading';
+import type { AttendanceDbStatus, FormulaConfig } from '../types/grading';
 import type { AttendanceMasterRecord } from '../../server/seedData';
 import {
   downloadAttendanceTemplateExcel,
   parseAttendanceSpreadsheet,
 } from '../utils/fileParsers';
+import { resolveEffectiveFormulaForClass } from '../utils/formulaEngine';
 
 interface AttendanceDbViewProps {
   records: AttendanceMasterRecord[];
   status: AttendanceDbStatus;
+  formulaConfig?: FormulaConfig;
   onSyncInternal: () => Promise<string>;
   onSyncExternalUrl: (externalUrl: string, sourceLabel: string) => Promise<string>;
   onImportAttendance: (
@@ -32,6 +34,7 @@ interface AttendanceDbViewProps {
 export function AttendanceDbView({
   records,
   status,
+  formulaConfig,
   onSyncInternal,
   onSyncExternalUrl,
   onImportAttendance,
@@ -280,9 +283,11 @@ export function AttendanceDbView({
             <tbody className="font-mono-num [&_td]:border-b [&_td]:border-slate-200">
               {filtered.map((rec) => {
                 const isEditing = editingNis === rec.nis;
+                const effectiveHari = formulaConfig
+                  ? resolveEffectiveFormulaForClass(formulaConfig, rec.kelas).config.hariEfektif
+                  : status.hariEfektif;
                 const pct = Math.round(
-                  (Math.min(status.hariEfektif, rec.totalKehadiran) /
-                    Math.max(1, status.hariEfektif)) *
+                  (Math.min(effectiveHari, rec.totalKehadiran) / Math.max(1, effectiveHari)) *
                     100
                 );
                 return (
@@ -298,7 +303,7 @@ export function AttendanceDbView({
                         <input
                           type="number"
                           min={0}
-                          max={status.hariEfektif}
+                          max={effectiveHari}
                           value={editDraft.totalKehadiran}
                           onChange={(e) =>
                             setEditDraft({
@@ -309,8 +314,11 @@ export function AttendanceDbView({
                           className="w-16 px-2 py-1 text-right border border-teal-500 rounded"
                         />
                       ) : (
-                        <span className="font-semibold text-slate-900">
-                          {rec.totalKehadiran}
+                        <span
+                          className="font-semibold text-slate-900"
+                          title={`Basis ${effectiveHari} pertemuan (${rec.kelas})`}
+                        >
+                          {rec.totalKehadiran}/{effectiveHari}
                         </span>
                       )}
                     </td>

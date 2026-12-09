@@ -21,6 +21,7 @@ import {
   computeStudentReport,
   DEFAULT_FORMULA_CONFIG,
   normalizeFormulaConfig,
+  resolveEffectiveFormulaForClass,
 } from './src/utils/formulaEngine';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -533,7 +534,13 @@ async function startServer() {
       ...db.attendanceMaster[idx],
       totalKehadiran:
         body.totalKehadiran !== undefined
-          ? Math.min(db.formulaConfig.hariEfektif, normalizeCount(body.totalKehadiran))
+          ? Math.min(
+              resolveEffectiveFormulaForClass(
+                db.formulaConfig,
+                db.attendanceMaster[idx].kelas
+              ).config.hariEfektif,
+              normalizeCount(body.totalKehadiran)
+            )
           : db.attendanceMaster[idx].totalKehadiran,
       sakit: body.sakit !== undefined ? normalizeCount(body.sakit) : db.attendanceMaster[idx].sakit,
       izin: body.izin !== undefined ? normalizeCount(body.izin) : db.attendanceMaster[idx].izin,
@@ -703,7 +710,13 @@ async function startServer() {
           ...db.attendanceMaster[attIdx],
           totalKehadiran:
             body.totalKehadiran !== undefined
-              ? Math.min(db.formulaConfig.hariEfektif, normalizeCount(body.totalKehadiran))
+              ? Math.min(
+                  resolveEffectiveFormulaForClass(
+                    db.formulaConfig,
+                    db.attendanceMaster[attIdx].kelas
+                  ).config.hariEfektif,
+                  normalizeCount(body.totalKehadiran)
+                )
               : db.attendanceMaster[attIdx].totalKehadiran,
           sakit:
             body.sakit !== undefined
@@ -743,9 +756,13 @@ async function startServer() {
     const jenisKelamin = normalizeGender(body.jenisKelamin ?? 'L');
 
     const attIdx = db.attendanceMaster.findIndex((a) => a.nis === nis);
+    const classHariEfektif = resolveEffectiveFormulaForClass(
+      db.formulaConfig,
+      kelas
+    ).config.hariEfektif;
     const totalKehadiran = Math.min(
-      db.formulaConfig.hariEfektif,
-      normalizeCount(body.totalKehadiran ?? db.formulaConfig.hariEfektif)
+      classHariEfektif,
+      normalizeCount(body.totalKehadiran ?? classHariEfektif)
     );
     const attRecord: AttendanceMasterRecord = {
       nis,
@@ -873,7 +890,10 @@ async function startServer() {
           kelas: String(row.kelas ?? 'X-A').trim(),
           jenisKelamin: normalizeGender(row.jenisKelamin ?? 'L'),
           totalKehadiran: Math.min(
-            db.formulaConfig.hariEfektif,
+            resolveEffectiveFormulaForClass(
+              db.formulaConfig,
+              String(row.kelas ?? 'X-A').trim()
+            ).config.hariEfektif,
             normalizeCount(row.totalKehadiran ?? 0)
           ),
           sakit: normalizeCount(row.sakit ?? 0),
@@ -1293,7 +1313,7 @@ async function startServer() {
           r.nama,
           r.kelas,
           r.jenisKelamin,
-          `${r.totalKehadiran}/${db.formulaConfig.hariEfektif}`,
+          `${r.totalKehadiran}/${r.effectiveHariEfektif}`,
           r.tp1PraktekHadir,
           r.tp1FormatifHadir,
           r.tp1,
