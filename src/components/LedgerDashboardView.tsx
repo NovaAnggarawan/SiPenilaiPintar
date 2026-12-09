@@ -494,7 +494,7 @@ export function LedgerDashboardView({
             ) : isTp80Absen20 ? (
               <>
                 <span className="font-semibold text-sky-800">Versi 5 (80% Asli TP + 20% Nilai Absen):</span>{' '}
-                0/Kosong → {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · TP terisi = Asli × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP × 60%) + (Nilai SAS asli × 40%), Batas Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot}{' '}
+                0/Kosong → {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah} → {formulaConfig.minNilaiNaikRendah}–{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.batasNilaiBawah} = Asli × 80% + Absen × 20%, lalu Rapot = 60% TP + 40% SAS asli, Batas Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot}{' '}
                 {formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
                   ? '(hanya Formatif siswa melebihi batas yang diturunkan agar proses & hasil cocok).'
                   : formulaConfig.modePembatasanRapotMaks === 'even_all_tp'

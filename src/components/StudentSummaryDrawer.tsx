@@ -475,7 +475,7 @@ export function StudentSummaryDrawer({
                         Pembobotan TP (Versi 5)
                       </td>
                       <td className="px-4 py-2.5 text-slate-500 font-sans">
-                        (Praktek/Formatif Asli × 80%) + (Nilai Absen × 20%), jika 0/kosong → {classConfig.nilaiMinimalKosongNol}–{classConfig.nilaiMaksimalKosong}
+                        (Praktek/Formatif Asli × 80%) + (Nilai Absen × 20%), 0/kosong → {classConfig.nilaiMinimalKosongNol}–{classConfig.nilaiMaksimalKosong}, &lt;{classConfig.batasNilaiBawah} → {classConfig.minNilaiNaikRendah}–{classConfig.maxNilaiDiBawahBatas}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium text-sky-700">
                         {student.rataRataTpV5}

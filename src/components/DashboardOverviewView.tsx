@@ -464,7 +464,7 @@ export function DashboardOverviewView({
               </>
             ) : isTp80Absen20 ? (
               <>
-                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · 0→{formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · TP = 80% Asli + 20% Absen · 60% TP + 40% SAS asli{' '}
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · 0→{formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.minNilaiNaikRendah}–{formulaConfig.maxNilaiDiBawahBatas} · 80% Asli + 20% Absen · 60% TP + 40% SAS{' '}
               </>
             ) : (
               <>

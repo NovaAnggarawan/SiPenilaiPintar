@@ -471,25 +471,51 @@ export function calcTpAvgWithAttendance(
 
 /**
  * Hitung komponen TP (Praktek atau Formatif) untuk Versi 5 (80% Asli + 20% Absen).
- * Jika nilai asli 0 atau kosong, disesuaikan ke rentang Penyesuaian Nilai 0 Min–Maks sesuai kondisi kehadiran.
+ * Mengikuti Penyesuaian Rentang Praktek & Formatif:
+ * - Jika 0/kosong -> nilaiMinimalKosongNol..nilaiMaksimalKosong (40..60) sesuai kehadiran
+ * - Jika < batasNilaiRendah -> minNilaiNaikRendah..maxNilaiDiBawahBatas (70..78) sesuai kehadiran
+ * - Jika < batasNilaiBawah -> 80% Asli + 20% Absen dijaga dalam [minNilaiNaikRendah .. maxNilaiDiBawahBatas]
+ * - Jika >= batasNilaiBawah -> 80% Asli + 20% Absen
  */
 export function calcTpComponentV5(
   rawScore: number | null | undefined,
   nilaiKehadiranRaw: number,
   config: Pick<
     FormulaConfig,
-    'nilaiMinimalKosongNol' | 'nilaiMaksimalKosong' | 'maxNilaiKehadiran'
+    | 'nilaiMinimalKosongNol'
+    | 'nilaiMaksimalKosong'
+    | 'batasNilaiRendah'
+    | 'minNilaiNaikRendah'
+    | 'batasNilaiBawah'
+    | 'maxNilaiDiBawahBatas'
+    | 'maxNilaiKehadiran'
   >
 ): number {
   const rawStored = resolveRawUploadedScore(rawScore);
   const minKosong = config.nilaiMinimalKosongNol ?? 40;
   const maxKosong = config.nilaiMaksimalKosong ?? 60;
+  const batasRendah = config.batasNilaiRendah ?? 60;
+  const minNaikRendah = config.minNilaiNaikRendah ?? 70;
+  const batasBawah = config.batasNilaiBawah ?? 79;
+  const maxBawah = config.maxNilaiDiBawahBatas ?? 78;
   const maxHadir = Math.max(1, config.maxNilaiKehadiran ?? 90);
+  const attendanceRatio = clamp(nilaiKehadiranRaw / maxHadir, 0, 1);
 
   if (rawStored <= 0) {
-    const attendanceRatio = clamp(nilaiKehadiranRaw / maxHadir, 0, 1);
     const filled = Math.round(minKosong + (maxKosong - minKosong) * attendanceRatio);
     return clamp(filled, minKosong, maxKosong);
+  }
+
+  const lowFloor = clamp(minNaikRendah, minKosong, maxBawah);
+
+  if (rawStored < batasRendah) {
+    const adjusted = Math.round(lowFloor + (maxBawah - lowFloor) * attendanceRatio);
+    return clamp(adjusted, lowFloor, maxBawah);
+  }
+
+  if (rawStored < batasBawah) {
+    const blended = Math.round(rawStored * 0.8 + nilaiKehadiranRaw * 0.2);
+    return clamp(blended, lowFloor, maxBawah);
   }
 
   return clamp(Math.round(rawStored * 0.8 + nilaiKehadiranRaw * 0.2), 0, 100);
