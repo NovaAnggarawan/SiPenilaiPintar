@@ -583,7 +583,7 @@ export function StudentSummaryDrawer({
                           {config.modePembatasanRapotMaks === 'cap_rapot_only'
                             ? `Penyesuaian Formatif (Maks ${config.maxNilaiRapot})`
                             : config.modePembatasanRapotMaks === 'even_all_tp'
-                            ? `Penyesuaian Semua TP (Maks ${config.maxNilaiRapot})`
+                            ? `Penyesuaian Semua TP 1 Kelas (Maks ${config.maxNilaiRapot})`
                             : `Penyesuaian Formatif 1 Kelas (Maks ${config.maxNilaiRapot})`}
                         </td>
                         <td className="px-4 py-2.5 text-slate-500 font-sans">

@@ -660,12 +660,12 @@ export function adjustFormativesForMaxRapot(params: {
       s.kind === 'p' ? p[s.tpIdx] : f[s.tpIdx];
 
     while (state.rapotUnclamped > maxNilaiRapot) {
-      const candidates = allSlots
-        .filter((s) => getSlotVal(s) > 0)
+      const positiveSlots = allSlots.filter((s) => getSlotVal(s) > 0);
+      if (positiveSlots.length === 0) break;
+      const maxSlotVal = Math.max(...positiveSlots.map(getSlotVal));
+      const candidates = positiveSlots
+        .filter((s) => getSlotVal(s) === maxSlotVal)
         .sort((a, b) => {
-          const valA = getSlotVal(a);
-          const valB = getSlotVal(b);
-          if (valB !== valA) return valB - valA;
           const dropsA = (p[a.tpIdx] + f[a.tpIdx]) % 2 === 1 ? 1 : 0;
           const dropsB = (p[b.tpIdx] + f[b.tpIdx]) % 2 === 1 ? 1 : 0;
           if (dropsB !== dropsA) return dropsB - dropsA;
@@ -755,6 +755,7 @@ export function deductFormatifPoints(params: {
   pointsToDeduct: number;
   mode: MaxRapotCapMode;
   minRapotFloor?: number;
+  minSlotFloor?: number;
 }): {
   praktek: [number, number, number, number];
   formatif: [number, number, number, number];
@@ -763,7 +764,8 @@ export function deductFormatifPoints(params: {
   rapotUnclamped: number;
   deducted: number;
 } {
-  const { praktek, formatif, sas, wTP, wSAS, pointsToDeduct, mode, minRapotFloor } = params;
+  const { praktek, formatif, sas, wTP, wSAS, pointsToDeduct, mode, minRapotFloor, minSlotFloor } =
+    params;
   const p: [number, number, number, number] = [
     clamp(Math.round(praktek[0]), 0, 100),
     clamp(Math.round(praktek[1]), 0, 100),
@@ -812,12 +814,14 @@ export function deductFormatifPoints(params: {
       s.kind === 'p' ? p[s.tpIdx] : f[s.tpIdx];
 
     while (remaining > 0 && (minRapotFloor === undefined || state.rapotUnclamped > minRapotFloor)) {
-      const candidates = allSlots
-        .filter((s) => getSlotVal(s) > 0)
+      const floor = minSlotFloor ?? 0;
+      const aboveFloor = allSlots.filter((s) => getSlotVal(s) > floor);
+      const pool = aboveFloor.length > 0 ? aboveFloor : allSlots.filter((s) => getSlotVal(s) > 0);
+      if (pool.length === 0) break;
+      const maxSlotVal = Math.max(...pool.map(getSlotVal));
+      const candidates = pool
+        .filter((s) => getSlotVal(s) === maxSlotVal)
         .sort((a, b) => {
-          const valA = getSlotVal(a);
-          const valB = getSlotVal(b);
-          if (valB !== valA) return valB - valA;
           const dropsA = (p[a.tpIdx] + f[a.tpIdx]) % 2 === 1 ? 1 : 0;
           const dropsB = (p[b.tpIdx] + f[b.tpIdx]) % 2 === 1 ? 1 : 0;
           if (dropsB !== dropsA) return dropsB - dropsA;
@@ -1696,14 +1700,11 @@ export function computeAllStudentReports(
   }
 
   // 3) Penyesuaian Adil 1 Kelas:
-  // Jika mode 'highest_formatif' atau 'even_formatif' dan ada siswa di suatu kelas yang nilai Formatifnya diturunkan
-  // karena nilai rapot melebihi maxNilaiRapot, maka seluruh siswa di kelas tersebut juga diturunkan Formatifnya.
-  // Untuk mode 'cap_rapot_only' dan 'even_all_tp', penurunan hanya diterapkan pada siswa yang nilainya melebihi batas
-  // agar nilai siswa lain yang terpengaruh absensi tidak ikut turun menjadi terlalu kecil.
-  if (
-    safeGlobal.modePembatasanRapotMaks !== 'cap_rapot_only' &&
-    safeGlobal.modePembatasanRapotMaks !== 'even_all_tp'
-  ) {
+  // Jika mode bukan 'cap_rapot_only' dan ada siswa di suatu kelas yang nilai komponennya diturunkan
+  // karena nilai rapot melebihi maxNilaiRapot, maka seluruh siswa di kelas tersebut juga diturunkan agar adil
+  // dan tidak ada nilai yang sama/tertinggal. Khusus mode 'even_all_tp', penurunan tidak memotong ganda
+  // selisih yang sudah terjadi akibat absensi dan menjaga batas bawah komponen agar nilainya tidak terlalu kecil.
+  if (safeGlobal.modePembatasanRapotMaks !== 'cap_rapot_only') {
     const reportsByClass = new Map<string, ComputedStudentReport[]>();
     for (const r of baseReports) {
       const classKey = (r.kelas || '').trim().toLowerCase();
@@ -1725,15 +1726,47 @@ export function computeAllStudentReports(
         const wTP = safeCfg.bobotTP / totalW;
         const wSAS = safeCfg.bobotSAS / totalW;
 
+        let pointsToDeductV1 = maxDropV1;
+        if (safeCfg.modePembatasanRapotMaks === 'even_all_tp') {
+          const rawSlots = [
+            r.tp1Praktek,
+            r.tp1Formatif,
+            r.tp2Praktek,
+            r.tp2Formatif,
+            r.tp3Praktek,
+            r.tp3Formatif,
+            r.tp4Praktek,
+            r.tp4Formatif,
+          ];
+          const fullAttSumV1 = rawSlots.reduce(
+            (acc, val) =>
+              acc + adjustPraktekOrFormatifWithAttendance(val, safeCfg.maxNilaiKehadiran, safeCfg).adjusted,
+            0
+          );
+          const preCapSumV1 =
+            r.praktekPreCapV1.reduce((a, b) => a + b, 0) +
+            r.formatifPreCapV1.reduce((a, b) => a + b, 0);
+          const attDropV1 = Math.max(0, fullAttSumV1 - preCapSumV1);
+          const minFairDropV1 = Math.min(maxDropV1, 8);
+          pointsToDeductV1 = Math.max(
+            r.formatifCapDropV1,
+            Math.max(minFairDropV1, maxDropV1 - Math.round(attDropV1 * 0.5))
+          );
+        }
+
         const adj = deductFormatifPoints({
           praktek: r.praktekPreCapV1,
           formatif: r.formatifPreCapV1,
           sas: r.nilaiSas,
           wTP,
           wSAS,
-          pointsToDeduct: maxDropV1,
+          pointsToDeduct: pointsToDeductV1,
           mode: safeCfg.modePembatasanRapotMaks,
           minRapotFloor: safeCfg.minNilaiRapot,
+          minSlotFloor:
+            safeCfg.modePembatasanRapotMaks === 'even_all_tp'
+              ? safeCfg.nilaiMinimalKosongNol
+              : undefined,
         });
 
         r.tp1PraktekHadir = adj.praktek[0];
@@ -1772,7 +1805,26 @@ export function computeAllStudentReports(
         const totalW = Math.max(1, safeCfg.bobotTP + safeCfg.bobotSAS);
         const wTP = safeCfg.bobotTP / totalW;
         const wSAS = safeCfg.bobotSAS / totalW;
-        const needed = maxDropV3 - r.formatifCapDropV3;
+        const remainingV3 = maxDropV3 - r.formatifCapDropV3;
+        let needed = remainingV3;
+        if (safeCfg.modePembatasanRapotMaks === 'even_all_tp') {
+          const base = baseMap.get(r.id);
+          const baseSum = base
+            ? base.p1 + base.f1 + base.p2 + base.f2 + base.p3 + base.f3 + base.p4 + base.f4
+            : 0;
+          const curSum =
+            r.tp1PraktekAuto +
+            r.tp1FormatifAuto +
+            r.tp2PraktekAuto +
+            r.tp2FormatifAuto +
+            r.tp3PraktekAuto +
+            r.tp3FormatifAuto +
+            r.tp4PraktekAuto +
+            r.tp4FormatifAuto;
+          const attDropV3 = Math.max(0, baseSum - curSum - r.formatifCapDropV3);
+          const minFairExtraV3 = Math.min(remainingV3, 8);
+          needed = Math.max(minFairExtraV3, remainingV3 - Math.round(attDropV3 * 0.5));
+        }
 
         const adj = deductFormatifPoints({
           praktek: [r.tp1PraktekAuto, r.tp2PraktekAuto, r.tp3PraktekAuto, r.tp4PraktekAuto],
@@ -1783,6 +1835,10 @@ export function computeAllStudentReports(
           pointsToDeduct: needed,
           mode: safeCfg.modePembatasanRapotMaks,
           minRapotFloor: safeCfg.minNilaiRapot,
+          minSlotFloor:
+            safeCfg.modePembatasanRapotMaks === 'even_all_tp'
+              ? safeCfg.nilaiMinimalKosongNol
+              : undefined,
         });
 
         r.tp1PraktekAuto = adj.praktek[0];
@@ -1882,15 +1938,46 @@ export function computeAllStudentReports(
         const wTP = safeCfg.bobotTP / totalW;
         const wSAS = safeCfg.bobotSAS / totalW;
 
+        let pointsToDeductV4 = maxDropV4;
+        if (safeCfg.modePembatasanRapotMaks === 'even_all_tp') {
+          const rawSlots = [
+            r.tp1Praktek,
+            r.tp1Formatif,
+            r.tp2Praktek,
+            r.tp2Formatif,
+            r.tp3Praktek,
+            r.tp3Formatif,
+            r.tp4Praktek,
+            r.tp4Formatif,
+          ];
+          const fullAttSumV4 = rawSlots.reduce(
+            (acc, val) => acc + clamp(Math.round(val), 0, 100),
+            0
+          );
+          const preCapSumV4 =
+            r.praktekPreCapV4.reduce((a, b) => a + b, 0) +
+            r.formatifPreCapV4.reduce((a, b) => a + b, 0);
+          const attDropV4 = Math.max(0, fullAttSumV4 - preCapSumV4);
+          const minFairDropV4 = Math.min(maxDropV4, 8);
+          pointsToDeductV4 = Math.max(
+            r.formatifCapDropV4,
+            Math.max(minFairDropV4, maxDropV4 - Math.round(attDropV4 * 0.5))
+          );
+        }
+
         const adj = deductFormatifPoints({
           praktek: r.praktekPreCapV4,
           formatif: r.formatifPreCapV4,
           sas: r.nilaiSasRawWeighted,
           wTP,
           wSAS,
-          pointsToDeduct: maxDropV4,
+          pointsToDeduct: pointsToDeductV4,
           mode: safeCfg.modePembatasanRapotMaks,
           minRapotFloor: safeCfg.minNilaiRapot,
+          minSlotFloor:
+            safeCfg.modePembatasanRapotMaks === 'even_all_tp'
+              ? safeCfg.nilaiMinimalKosongNol
+              : undefined,
         });
 
         r.tp1PraktekRawWeighted = adj.praktek[0];
@@ -1930,15 +2017,46 @@ export function computeAllStudentReports(
         if (r.formatifCapDropV5 >= maxDropV5) continue;
         const safeCfg = resolveEffectiveFormulaForClass(config, r.kelas).config;
 
+        let pointsToDeductV5 = maxDropV5;
+        if (safeCfg.modePembatasanRapotMaks === 'even_all_tp') {
+          const rawSlots = [
+            r.tp1Praktek,
+            r.tp1Formatif,
+            r.tp2Praktek,
+            r.tp2Formatif,
+            r.tp3Praktek,
+            r.tp3Formatif,
+            r.tp4Praktek,
+            r.tp4Formatif,
+          ];
+          const fullAttSumV5 = rawSlots.reduce(
+            (acc, val) => acc + calcTpComponentV5(val, safeCfg.maxNilaiKehadiran, safeCfg),
+            0
+          );
+          const preCapSumV5 =
+            r.praktekPreCapV5.reduce((a, b) => a + b, 0) +
+            r.formatifPreCapV5.reduce((a, b) => a + b, 0);
+          const attDropV5 = Math.max(0, fullAttSumV5 - preCapSumV5);
+          const minFairDropV5 = Math.min(maxDropV5, 8);
+          pointsToDeductV5 = Math.max(
+            r.formatifCapDropV5,
+            Math.max(minFairDropV5, maxDropV5 - Math.round(attDropV5 * 0.5))
+          );
+        }
+
         const adj = deductFormatifPoints({
           praktek: r.praktekPreCapV5,
           formatif: r.formatifPreCapV5,
           sas: r.nilaiSasV5,
           wTP: 0.6,
           wSAS: 0.4,
-          pointsToDeduct: maxDropV5,
+          pointsToDeduct: pointsToDeductV5,
           mode: safeCfg.modePembatasanRapotMaks,
           minRapotFloor: safeCfg.minNilaiRapot,
+          minSlotFloor:
+            safeCfg.modePembatasanRapotMaks === 'even_all_tp'
+              ? safeCfg.nilaiMinimalKosongNol
+              : undefined,
         });
 
         r.tp1PraktekV5 = adj.praktek[0];
