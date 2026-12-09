@@ -66,6 +66,7 @@ export function LedgerDashboardView({
   const isRaw = gradingVersion === 'raw';
   const isAutoRank = gradingVersion === 'attendance_rank';
   const isRawWeighted = gradingVersion === 'raw_weighted';
+  const isTp80Absen20 = gradingVersion === 'tp80_absen20';
   const [searchQuery, setSearchQuery] = useState('');
   const [genderFilter, setGenderFilter] = useState<'ALL' | 'L' | 'P'>('ALL');
   const [attendanceTier, setAttendanceTier] = useState<string>('ALL');
@@ -122,6 +123,8 @@ export function LedgerDashboardView({
           ? b.nilaiRapotAuto - a.nilaiRapotAuto
           : isRawWeighted
           ? b.nilaiRapotRawWeighted - a.nilaiRapotRawWeighted
+          : isTp80Absen20
+          ? b.nilaiRapotV5 - a.nilaiRapotV5
           : b.nilaiRapotAsli - a.nilaiRapotAsli
       );
     }
@@ -134,11 +137,13 @@ export function LedgerDashboardView({
           ? b.selisihAuto - a.selisihAuto
           : isRawWeighted
           ? b.selisihRawWeighted - a.selisihRawWeighted
+          : isTp80Absen20
+          ? b.selisihV5 - a.selisihV5
           : b.selisihKonversi - a.selisihKonversi
       );
     }
     return list;
-  }, [reports, kelasFilter, genderFilter, attendanceTier, searchQuery, sortKey, isWeighted, isAutoRank, isRawWeighted]);
+  }, [reports, kelasFilter, genderFilter, attendanceTier, searchQuery, sortKey, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20]);
 
   async function handleSync() {
     setSyncing(true);
@@ -279,6 +284,8 @@ export function LedgerDashboardView({
               ? 'Leger & Rapot — Versi 3 (Otomatis Kehadiran 100% Tertinggi)'
               : isRawWeighted
               ? 'Leger & Rapot — Versi 4 (Nilai Asli × Bobot Kehadiran)'
+              : isTp80Absen20
+              ? 'Leger & Rapot — Versi 5 (80% Asli TP + 20% Absen)'
               : 'Leger & Rapot — Versi 2 (Nilai Asli Upload)'}
           </h1>
         </div>
@@ -333,6 +340,8 @@ export function LedgerDashboardView({
               'Versi 3 aktif: Nilai TP otomatis menyesuaikan kehadiran — siswa 100% selalu tertinggi di atas ≤99%, tanpa mengubah nilai asli SAS.'}
             {isRawWeighted &&
               'Versi 4 aktif: Nilai semuanya asli, setiap TP (Praktek & Formatif) dikalikan bobot kehadirannya, nilai SAS & rumus rapot tetap sama.'}
+            {isTp80Absen20 &&
+              'Versi 5 aktif: Nilai asli TP (Praktek & Formatif) × 80% + Nilai Absen × 20%; Nilai Rapot = Rata2 TP keseluruhan × 60% + Nilai SAS × 40%.'}
           </p>
         </div>
         <div className="inline-flex flex-wrap items-center rounded-lg border border-slate-300 bg-slate-100 p-1 gap-1 shrink-0">
@@ -379,6 +388,17 @@ export function LedgerDashboardView({
             }`}
           >
             Versi 4: Asli × Bobot Kehadiran
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeGradingVersion('tp80_absen20')}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+              isTp80Absen20
+                ? 'bg-sky-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-white hover:text-slate-900'
+            }`}
+          >
+            Versi 5: TP 80% + Absen 20%
           </button>
         </div>
       </div>
@@ -469,6 +489,11 @@ export function LedgerDashboardView({
               <>
                 <span className="font-semibold text-amber-800">Versi 4 (Nilai Asli × Bobot Kehadiran):</span>{' '}
                 Nilai semuanya asli (kosong/0 tetap 0), setiap TP (Praktek &amp; Formatif) dikalikan bobot kehadirannya (H×{formulaConfig.bobotHadir}+S×{formulaConfig.bobotSakit}+I×{formulaConfig.bobotIzin}+A×{formulaConfig.bobotAlpa})/{formulaConfig.hariEfektif}, nilai SAS &amp; rumus rapot tetap sama.
+              </>
+            ) : isTp80Absen20 ? (
+              <>
+                <span className="font-semibold text-sky-800">Versi 5 (80% Asli TP + 20% Nilai Absen):</span>{' '}
+                Setiap nilai asli TP (Praktek &amp; Formatif) × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS asli × 40%).
               </>
             ) : (
               <>
@@ -567,6 +592,8 @@ export function LedgerDashboardView({
                       ? 'NILAI PER TP 1-4 (OTOMATIS KEHADIRAN 100% TERTINGGI)'
                       : isRawWeighted
                       ? 'NILAI PER TP 1-4 (NILAI ASLI × BOBOT KEHADIRAN)'
+                      : isTp80Absen20
+                      ? 'NILAI PER TP 1-4 (80% ASLI TP + 20% ABSEN)'
                       : 'NILAI PER TP 1-4 (NILAI ASLI UPLOAD, TANPA KEHADIRAN)'}
                   </th>
                   <th
@@ -600,6 +627,8 @@ export function LedgerDashboardView({
                       ? 'NILAI RAPOT (OTOMATIS)'
                       : isRawWeighted
                       ? 'NILAI RAPOT (V4)'
+                      : isTp80Absen20
+                      ? 'NILAI RAPOT (V5)'
                       : 'NILAI RAPOT (ASLI)'}
                   </th>
                   <th
@@ -709,10 +738,13 @@ export function LedgerDashboardView({
                       fAuto: r.tp1FormatifAuto,
                       pRawW: r.tp1PraktekRawWeighted,
                       fRawW: r.tp1FormatifRawWeighted,
+                      pV5: r.tp1PraktekV5,
+                      fV5: r.tp1FormatifV5,
                       pureAvg: r.tp1Pure,
                       adjAvg: r.tp1,
                       autoAvg: r.tp1Auto,
                       rawWAvg: r.tp1RawWeighted,
+                      v5Avg: r.tp1V5,
                       altBg: '',
                     },
                     {
@@ -727,10 +759,13 @@ export function LedgerDashboardView({
                       fAuto: r.tp2FormatifAuto,
                       pRawW: r.tp2PraktekRawWeighted,
                       fRawW: r.tp2FormatifRawWeighted,
+                      pV5: r.tp2PraktekV5,
+                      fV5: r.tp2FormatifV5,
                       pureAvg: r.tp2Pure,
                       adjAvg: r.tp2,
                       autoAvg: r.tp2Auto,
                       rawWAvg: r.tp2RawWeighted,
+                      v5Avg: r.tp2V5,
                       altBg: 'bg-slate-50/60',
                     },
                     {
@@ -745,10 +780,13 @@ export function LedgerDashboardView({
                       fAuto: r.tp3FormatifAuto,
                       pRawW: r.tp3PraktekRawWeighted,
                       fRawW: r.tp3FormatifRawWeighted,
+                      pV5: r.tp3PraktekV5,
+                      fV5: r.tp3FormatifV5,
                       pureAvg: r.tp3Pure,
                       adjAvg: r.tp3,
                       autoAvg: r.tp3Auto,
                       rawWAvg: r.tp3RawWeighted,
+                      v5Avg: r.tp3V5,
                       altBg: '',
                     },
                     {
@@ -763,10 +801,13 @@ export function LedgerDashboardView({
                       fAuto: r.tp4FormatifAuto,
                       pRawW: r.tp4PraktekRawWeighted,
                       fRawW: r.tp4FormatifRawWeighted,
+                      pV5: r.tp4PraktekV5,
+                      fV5: r.tp4FormatifV5,
                       pureAvg: r.tp4Pure,
                       adjAvg: r.tp4,
                       autoAvg: r.tp4Auto,
                       rawWAvg: r.tp4RawWeighted,
+                      v5Avg: r.tp4V5,
                       altBg: 'bg-slate-50/60',
                     },
                   ];
@@ -777,6 +818,8 @@ export function LedgerDashboardView({
                     ? r.ketercapaianTpAuto
                     : isRawWeighted
                     ? r.ketercapaianTpRawWeighted
+                    : isTp80Absen20
+                    ? r.ketercapaianTpV5
                     : r.ketercapaianTpAsli;
 
                   return (
@@ -821,6 +864,8 @@ export function LedgerDashboardView({
                               ? 'text-slate-400'
                               : isRawWeighted
                               ? 'text-amber-700 font-semibold'
+                              : isTp80Absen20
+                              ? 'text-sky-700 font-semibold'
                               : r.persentaseKehadiran >= 100
                               ? 'text-emerald-700 font-semibold'
                               : r.tierLabel === 'Ada Alpa'
@@ -828,7 +873,7 @@ export function LedgerDashboardView({
                               : 'text-amber-700 font-medium'
                           }`}
                         >
-                          {isWeighted
+                          {isWeighted || isTp80Absen20
                             ? `(Skor ${r.nilaiKehadiran})`
                             : isRawWeighted
                             ? `(Bobot ${r.persentaseBobotKehadiran}%)`
@@ -863,6 +908,12 @@ export function LedgerDashboardView({
                                   Math.round(editScores[tp.fKey] * r.bobotKehadiranRasio)) /
                                   2
                               )
+                            : isTp80Absen20
+                            ? Math.round(
+                                (Math.min(100, Math.round(editScores[tp.pKey] * 0.8 + nilaiKehadiranRaw * 0.2)) +
+                                  Math.min(100, Math.round(editScores[tp.fKey] * 0.8 + nilaiKehadiranRaw * 0.2))) /
+                                  2
+                              )
                             : Math.round((editScores[tp.pKey] + editScores[tp.fKey]) / 2)
                           : isWeighted
                           ? tp.adjAvg
@@ -870,6 +921,8 @@ export function LedgerDashboardView({
                           ? tp.autoAvg
                           : isRawWeighted
                           ? tp.rawWAvg
+                          : isTp80Absen20
+                          ? tp.v5Avg
                           : tp.pureAvg;
 
                         const displayP = isRaw
@@ -878,6 +931,8 @@ export function LedgerDashboardView({
                           ? tp.pAuto
                           : isRawWeighted
                           ? tp.pRawW
+                          : isTp80Absen20
+                          ? tp.pV5
                           : tp.pHadir;
                         const displayF = isRaw
                           ? tp.fRaw
@@ -885,13 +940,15 @@ export function LedgerDashboardView({
                           ? tp.fAuto
                           : isRawWeighted
                           ? tp.fRawW
+                          : isTp80Absen20
+                          ? tp.fV5
                           : tp.fHadir;
 
                         return (
                           <Fragment key={`${r.id}-tp-${tp.num}`}>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload asli: ${tp.pRaw} · V1: ${tp.pHadir} · V3: ${tp.pAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.pRawW}`}
+                              title={`Upload asli: ${tp.pRaw} · V1: ${tp.pHadir} · V3: ${tp.pAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.pRawW} · V5 (80/20): ${tp.pV5}`}
                             >
                               {isEditing ? (
                                 <input
@@ -919,6 +976,8 @@ export function LedgerDashboardView({
                                     tp.pRaw <= 0
                                       ? isAutoRank
                                         ? 'text-indigo-700 font-medium'
+                                        : isTp80Absen20
+                                        ? 'text-sky-700 font-medium'
                                         : 'text-teal-800 font-medium'
                                       : undefined
                                   }
@@ -929,7 +988,7 @@ export function LedgerDashboardView({
                             </td>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload asli: ${tp.fRaw} · V1: ${tp.fHadir} · V3: ${tp.fAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.fRawW}`}
+                              title={`Upload asli: ${tp.fRaw} · V1: ${tp.fHadir} · V3: ${tp.fAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.fRawW} · V5 (80/20): ${tp.fV5}`}
                             >
                               {isEditing ? (
                                 <input
@@ -957,6 +1016,8 @@ export function LedgerDashboardView({
                                     tp.fRaw <= 0
                                       ? isAutoRank
                                         ? 'text-indigo-700 font-medium'
+                                        : isTp80Absen20
+                                        ? 'text-sky-700 font-medium'
                                         : 'text-teal-800 font-medium'
                                       : undefined
                                   }
@@ -982,6 +1043,8 @@ export function LedgerDashboardView({
                           ? r.rataRataTpAuto
                           : isRawWeighted
                           ? r.rataRataTpRawWeighted
+                          : isTp80Absen20
+                          ? r.rataRataTpV5
                           : r.rataRataTpPure}
                       </td>
 
@@ -1019,6 +1082,8 @@ export function LedgerDashboardView({
                               ? r.nilaiSasAuto
                               : isRawWeighted
                               ? r.nilaiSasRawWeighted
+                              : isTp80Absen20
+                              ? r.nilaiSasV5
                               : r.nilaiSasAsli}
                           </span>
                         )}
@@ -1033,6 +1098,8 @@ export function LedgerDashboardView({
                             ? r.nilaiRapotAuto
                             : isRawWeighted
                             ? r.nilaiRapotRawWeighted
+                            : isTp80Absen20
+                            ? r.nilaiRapotV5
                             : r.nilaiRapotAsli}
                         </span>
                         {!isRaw && (
@@ -1044,6 +1111,8 @@ export function LedgerDashboardView({
                                   ? r.selisihAuto
                                   : isRawWeighted
                                   ? r.selisihRawWeighted
+                                  : isTp80Absen20
+                                  ? r.selisihV5
                                   : r.selisihKonversi) >= 0
                                   ? 'text-emerald-700'
                                   : 'text-rose-700'
@@ -1055,18 +1124,24 @@ export function LedgerDashboardView({
                                 ? r.selisihAuto
                                 : isRawWeighted
                                 ? r.selisihRawWeighted
+                                : isTp80Absen20
+                                ? r.selisihV5
                                 : r.selisihKonversi) >= 0
                                 ? `+${
                                     isAutoRank
                                       ? r.selisihAuto
                                       : isRawWeighted
                                       ? r.selisihRawWeighted
+                                      : isTp80Absen20
+                                      ? r.selisihV5
                                       : r.selisihKonversi
                                   }`
                                 : isAutoRank
                                 ? r.selisihAuto
                                 : isRawWeighted
                                 ? r.selisihRawWeighted
+                                : isTp80Absen20
+                                ? r.selisihV5
                                 : r.selisihKonversi}
                               )
                             </span>

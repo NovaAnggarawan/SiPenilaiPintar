@@ -207,6 +207,8 @@ export function LocalHistoryView({
                         ? 'Versi 3: Otomatis Kehadiran (100% Tertinggi)'
                         : item.gradingVersion === 'raw_weighted'
                         ? 'Versi 4: Asli × Bobot Kehadiran'
+                        : item.gradingVersion === 'tp80_absen20'
+                        ? 'Versi 5: TP 80% + Absen 20%'
                         : 'Versi 1: Pembobotan Kehadiran'}
                     </span>
                   </div>

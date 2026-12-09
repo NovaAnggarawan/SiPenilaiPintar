@@ -721,6 +721,31 @@ export function computeStudentReport(
     nilaiSasRawW
   );
 
+  // Versi 5: Nilai Asli TP (Praktek & Formatif) × 80% + Nilai Absen × 20%;
+  // Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS × 40%)
+  const blend8020 = (rawVal: number) =>
+    clamp(Math.round(rawVal * 0.8 + nilaiKehadiranRaw * 0.2), 0, 100);
+  const p1V5 = blend8020(t1.praktekResolved);
+  const f1V5 = blend8020(t1.formatifResolved);
+  const p2V5 = blend8020(t2.praktekResolved);
+  const f2V5 = blend8020(t2.formatifResolved);
+  const p3V5 = blend8020(t3.praktekResolved);
+  const f3V5 = blend8020(t3.formatifResolved);
+  const p4V5 = blend8020(t4.praktekResolved);
+  const f4V5 = blend8020(t4.formatifResolved);
+
+  const tp1V5 = Math.round((p1V5 + f1V5) / 2);
+  const tp2V5 = Math.round((p2V5 + f2V5) / 2);
+  const tp3V5 = Math.round((p3V5 + f3V5) / 2);
+  const tp4V5 = Math.round((p4V5 + f4V5) / 2);
+  const rataTpV5 = Math.round((tp1V5 + tp2V5 + tp3V5 + tp4V5) / 4);
+  const nilaiSasV5 = nilaiSasAsli;
+  const kontribusiTpV5 = Math.round(rataTpV5 * 0.6);
+  const kontribusiSasV5 = Math.round(nilaiSasV5 * 0.4);
+  const rapotV5Unclamped = Math.round(rataTpV5 * 0.6 + nilaiSasV5 * 0.4);
+  const rapotV5 = Math.round(clamp(rapotV5Unclamped, 0, 100));
+  const ketercapaianTpV5 = computeTpAchievement(tp1V5, tp2V5, tp3V5, tp4V5, nilaiSasV5);
+
   return {
     ...student,
     tp1Praktek: t1.praktekResolved,
@@ -815,6 +840,26 @@ export function computeStudentReport(
     nilaiRapotRawWeighted: rapotRawW,
     selisihRawWeighted: rapotRawW - nilaiRapotAsli,
     ketercapaianTpRawWeighted: ketercapaianTpRawW,
+    tp1PraktekV5: p1V5,
+    tp1FormatifV5: f1V5,
+    tp2PraktekV5: p2V5,
+    tp2FormatifV5: f2V5,
+    tp3PraktekV5: p3V5,
+    tp3FormatifV5: f3V5,
+    tp4PraktekV5: p4V5,
+    tp4FormatifV5: f4V5,
+    tp1V5,
+    tp2V5,
+    tp3V5,
+    tp4V5,
+    rataRataTpV5: rataTpV5,
+    nilaiSasV5,
+    kontribusiTpV5,
+    kontribusiSasV5,
+    nilaiRapotV5SebelumClamp: rapotV5Unclamped,
+    nilaiRapotV5: rapotV5,
+    selisihV5: rapotV5 - nilaiRapotAsli,
+    ketercapaianTpV5,
     tierLabel,
     kategoriKehadiran,
     ketercapaianTp,

@@ -2,7 +2,7 @@ export type JenisKelamin = 'L' | 'P';
 
 export type TpStatus = 'T' | 'R' | '';
 
-export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank' | 'raw_weighted';
+export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank' | 'raw_weighted' | 'tp80_absen20';
 
 export interface StudentRecord {
   id: string;
@@ -176,6 +176,27 @@ export interface ComputedStudentReport extends StudentRecord {
   nilaiRapotRawWeighted: number;
   selisihRawWeighted: number;
   ketercapaianTpRawWeighted: TpAchievementResult;
+  // Versi 5: (Nilai Asli TP × 80%) + (Nilai Absen × 20%), Rapot = (Rata2 TP × 60%) + (SAS × 40%)
+  tp1PraktekV5: number;
+  tp1FormatifV5: number;
+  tp2PraktekV5: number;
+  tp2FormatifV5: number;
+  tp3PraktekV5: number;
+  tp3FormatifV5: number;
+  tp4PraktekV5: number;
+  tp4FormatifV5: number;
+  tp1V5: number;
+  tp2V5: number;
+  tp3V5: number;
+  tp4V5: number;
+  rataRataTpV5: number;
+  nilaiSasV5: number;
+  kontribusiTpV5: number;
+  kontribusiSasV5: number;
+  nilaiRapotV5SebelumClamp: number;
+  nilaiRapotV5: number;
+  selisihV5: number;
+  ketercapaianTpV5: TpAchievementResult;
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
   kategoriKehadiran: 'Sangat Rajin' | 'Baik' | 'Perlu Perhatian';
   ketercapaianTp: TpAchievementResult;

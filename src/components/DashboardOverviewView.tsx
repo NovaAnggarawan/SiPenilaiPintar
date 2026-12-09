@@ -44,6 +44,7 @@ export function DashboardOverviewView({
   const isRaw = gradingVersion === 'raw';
   const isAutoRank = gradingVersion === 'attendance_rank';
   const isRawWeighted = gradingVersion === 'raw_weighted';
+  const isTp80Absen20 = gradingVersion === 'tp80_absen20';
   const [syncing, setSyncing] = useState(false);
 
   const getActiveRapot = (r: ComputedStudentReport) =>
@@ -53,6 +54,8 @@ export function DashboardOverviewView({
       ? r.nilaiRapotAuto
       : isRawWeighted
       ? r.nilaiRapotRawWeighted
+      : isTp80Absen20
+      ? r.nilaiRapotV5
       : r.nilaiRapotAsli;
 
   const getActiveDiff = (r: ComputedStudentReport) =>
@@ -62,6 +65,8 @@ export function DashboardOverviewView({
       ? r.selisihAuto
       : isRawWeighted
       ? r.selisihRawWeighted
+      : isTp80Absen20
+      ? r.selisihV5
       : 0;
 
   const availableClasses = useMemo(() => {
@@ -94,6 +99,8 @@ export function DashboardOverviewView({
           ? r.nilaiRapotAuto
           : isRawWeighted
           ? r.nilaiRapotRawWeighted
+          : isTp80Absen20
+          ? r.nilaiRapotV5
           : r.nilaiRapotAsli),
       0
     );
@@ -115,7 +122,7 @@ export function DashboardOverviewView({
       izinSakitCount,
       alpaCount,
     };
-  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted]);
+  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20]);
 
   const classBreakdown = useMemo(() => {
     const map = new Map<string, ComputedStudentReport[]>();
@@ -143,6 +150,9 @@ export function DashboardOverviewView({
         const avgRawWeighted = Math.round(
           list.reduce((sum, item) => sum + item.nilaiRapotRawWeighted, 0) / count
         );
+        const avgV5 = Math.round(
+          list.reduce((sum, item) => sum + item.nilaiRapotV5, 0) / count
+        );
         const alpaStudents = list.filter((item) => item.alpa > 0).length;
         return {
           kelas,
@@ -152,6 +162,7 @@ export function DashboardOverviewView({
           avgWeighted,
           avgAuto,
           avgRawWeighted,
+          avgV5,
           alpaStudents,
         };
       });
@@ -166,10 +177,12 @@ export function DashboardOverviewView({
         ? b.nilaiRapotAuto - a.nilaiRapotAuto
         : isRawWeighted
         ? b.nilaiRapotRawWeighted - a.nilaiRapotRawWeighted
+        : isTp80Absen20
+        ? b.nilaiRapotV5 - a.nilaiRapotV5
         : b.nilaiRapotAsli - a.nilaiRapotAsli
     );
     return [...sortedByRapot.slice(0, 6), ...sortedByRapot.slice(-3)];
-  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted]);
+  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted, isTp80Absen20]);
 
   async function handleSync() {
     setSyncing(true);
@@ -251,6 +264,8 @@ export function DashboardOverviewView({
               'Versi 3 aktif: Nilai TP otomatis disesuaikan dengan kehadiran (100% selalu tertinggi di atas ≤99%) tanpa mengubah nilai SAS asli.'}
             {isRawWeighted &&
               'Versi 4 aktif: Nilai semuanya asli (tanpa isi otomatis kosong/0), setiap TP (Praktek & Formatif) dikalikan bobot kehadirannya, nilai SAS & rumus rapot tetap sama.'}
+            {isTp80Absen20 &&
+              'Versi 5 aktif: Nilai asli TP (Praktek & Formatif) × 80% + Nilai Absen × 20%; Nilai Rapot = Rata2 TP keseluruhan × 60% + Nilai SAS × 40%.'}
           </p>
         </div>
 
@@ -314,6 +329,17 @@ export function DashboardOverviewView({
             >
               Versi 4: Asli × Bobot Kehadiran
             </button>
+            <button
+              type="button"
+              onClick={() => onChangeGradingVersion('tp80_absen20')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                isTp80Absen20
+                  ? 'bg-sky-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              Versi 5: TP 80% + Absen 20%
+            </button>
           </div>
         </div>
       </div>
@@ -350,6 +376,8 @@ export function DashboardOverviewView({
               ? 'Rata-rata Nilai Rapot (Otomatis Kehadiran)'
               : isRawWeighted
               ? 'Rata-rata Nilai Rapot (Asli × Bobot Hadir)'
+              : isTp80Absen20
+              ? 'Rata-rata Nilai Rapot (80% TP + 20% Absen)'
               : 'Rata-rata Nilai Rapot (Asli Upload)'}
           </p>
           <div className="mt-2 flex items-baseline gap-2.5">
@@ -409,13 +437,17 @@ export function DashboardOverviewView({
               'Siswa 100% dijamin lebih tinggi dari seluruh siswa ≤99%'}
             {isRawWeighted &&
               'Setiap Praktek & Formatif asli dikalikan bobot kehadiran (H/S/I/A)'}
+            {isTp80Absen20 &&
+              `Prk/Frm = (Asli × 80%) + (Nilai Absen Maks ${formulaConfig.maxNilaiKehadiran} × 20%)`}
           </p>
         </div>
 
         <div className="p-5">
           <p className="text-xs font-medium text-slate-500">Formula Aktif</p>
           <p className="mt-2 text-sm font-semibold font-mono-num text-slate-900">
-            {formulaConfig.bobotTP}% Rata2 TP · {formulaConfig.bobotSAS}% SAS
+            {isTp80Absen20
+              ? '60% Rata2 TP · 40% SAS'
+              : `${formulaConfig.bobotTP}% Rata2 TP · ${formulaConfig.bobotSAS}% SAS`}
           </p>
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
             {isWeighted ? (
@@ -429,6 +461,10 @@ export function DashboardOverviewView({
             ) : isRawWeighted ? (
               <>
                 Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Prk &amp; Frm Asli × Bobot Hadir · SAS asli tetap{' '}
+              </>
+            ) : isTp80Absen20 ? (
+              <>
+                TP (Prk/Frm) = 80% Asli + 20% Absen · Rapot = 60% TP + 40% SAS asli{' '}
               </>
             ) : (
               <>
@@ -503,6 +539,7 @@ export function DashboardOverviewView({
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Pembobotan (V1)</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Otomatis 100% (V3)</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Asli × Hadir (V4)</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata 80/20 (V5)</th>
                       <th className="px-5 py-2.5 text-right font-semibold">Aksi</th>
                     </tr>
                   </thead>
@@ -511,6 +548,7 @@ export function DashboardOverviewView({
                       const diffV1 = cls.avgWeighted - cls.avgAsli;
                       const diffV3 = cls.avgAuto - cls.avgAsli;
                       const diffV4 = cls.avgRawWeighted - cls.avgAsli;
+                      const diffV5 = cls.avgV5 - cls.avgAsli;
                       return (
                         <tr key={cls.kelas} className="hover:bg-slate-50 transition-colors">
                           <td className="px-5 py-3 font-semibold text-slate-900">
@@ -558,6 +596,16 @@ export function DashboardOverviewView({
                               ({diffV4 >= 0 ? `+${diffV4}` : diffV4})
                             </span>
                           </td>
+                          <td className="px-4 py-3 text-right font-mono-num font-bold text-sky-900">
+                            {cls.avgV5}{' '}
+                            <span
+                              className={`text-[11px] font-medium ${
+                                diffV5 >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              ({diffV5 >= 0 ? `+${diffV5}` : diffV5})
+                            </span>
+                          </td>
                           <td className="px-5 py-3 text-right">
                             <button
                               type="button"
@@ -591,6 +639,8 @@ export function DashboardOverviewView({
                       ? 'Visualisasi Nilai Otomatis Kehadiran: Nilai Asli vs Versi 3 (100% Tertinggi)'
                       : isRawWeighted
                       ? 'Visualisasi Nilai Asli × Bobot Kehadiran: Nilai Asli vs Versi 4'
+                      : isTp80Absen20
+                      ? 'Visualisasi Nilai Versi 5: (80% Asli TP + 20% Absen) & Rapot (60% TP + 40% SAS)'
                       : 'Ringkasan Nilai Rapot Versi 2 Asli Upload (Tanpa Pembobotan Kehadiran)'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -600,6 +650,8 @@ export function DashboardOverviewView({
                       ? 'Siswa kehadiran 100% dipastikan lebih tinggi daripada siswa kehadiran ≤99% (nilai SAS asli tidak diubah).'
                       : isRawWeighted
                       ? 'Setiap TP (Praktek & Formatif) asli dikalikan bobot kehadirannya; nilai SAS & rumus rapot tetap sama.'
+                      : isTp80Absen20
+                      ? 'Nilai TP = (Nilai Asli × 80%) + (Nilai Absen × 20%), lalu Nilai Rapot = (Rata2 TP × 60%) + (SAS × 40%).'
                       : 'Menampilkan nilai rapot murni dari Praktek, Formatif, dan SAS yang diupload.'}
                   </p>
                 </div>
@@ -616,6 +668,8 @@ export function DashboardOverviewView({
                             ? 'bg-indigo-700'
                             : isRawWeighted
                             ? 'bg-amber-600'
+                            : isTp80Absen20
+                            ? 'bg-sky-700'
                             : 'bg-teal-700'
                         }`}
                       />
@@ -623,6 +677,8 @@ export function DashboardOverviewView({
                         ? 'Nilai Rapot Versi 3 (Otomatis 100%)'
                         : isRawWeighted
                         ? 'Nilai Rapot Versi 4 (Asli × Bobot Hadir)'
+                        : isTp80Absen20
+                        ? 'Nilai Rapot Versi 5 (80% TP + 20% Absen)'
                         : 'Nilai Rapot (Pembobotan Hadir)'}
                     </span>
                   )}
@@ -685,6 +741,8 @@ export function DashboardOverviewView({
                                       : 'bg-amber-600'
                                     : isRawWeighted
                                     ? 'bg-amber-600'
+                                    : isTp80Absen20
+                                    ? 'bg-sky-700'
                                     : activeDiff >= 0
                                     ? 'bg-teal-700'
                                     : 'bg-rose-600'
