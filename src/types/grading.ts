@@ -2,6 +2,8 @@ export type JenisKelamin = 'L' | 'P';
 
 export type TpStatus = 'T' | 'R' | '';
 
+export type GradingVersion = 'weighted' | 'raw';
+
 export interface StudentRecord {
   id: string;
   nis: string;
@@ -102,6 +104,18 @@ export interface ComputedStudentReport extends StudentRecord {
   nilaiRapotSebelumClamp: number;
   nilaiRapot: number; // selalu bilangan bulat (tanpa titik maupun koma)
   selisihKonversi: number; // nilaiRapot - nilaiAkademikMurni (bilangan bulat)
+  // Versi 2: Nilai Asli Upload (tanpa pembobotan kehadiran sama sekali)
+  tp1Pure: number;
+  tp2Pure: number;
+  tp3Pure: number;
+  tp4Pure: number;
+  rataRataTpPure: number;
+  nilaiSasAsli: number;
+  kontribusiTpAsli: number;
+  kontribusiSasAsli: number;
+  nilaiRapotAsliSebelumClamp: number;
+  nilaiRapotAsli: number;
+  ketercapaianTpAsli: TpAchievementResult;
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
   kategoriKehadiran: 'Sangat Rajin' | 'Baik' | 'Perlu Perhatian';
   ketercapaianTp: TpAchievementResult;
@@ -160,3 +174,46 @@ export interface GitHubBackupResult {
   }>;
 }
 
+export interface LocalHistorySnapshot {
+  id: string;
+  savedAt: string;
+  label: string;
+  reason: 'clear' | 'manual' | 'before_restore';
+  gradingVersion: GradingVersion;
+  schoolMeta: SchoolMeta;
+  studentCount: number;
+  attendanceCount: number;
+  classesSummary: string;
+  formulaConfig: FormulaConfig;
+  attendanceRecords: Array<{
+    nis: string;
+    nisn: string;
+    nama: string;
+    kelas: string;
+    jenisKelamin: JenisKelamin;
+    totalKehadiran: number;
+    sakit: number;
+    izin: number;
+    alpa: number;
+    source: string;
+    updatedAt: string;
+  }>;
+  gradeEntries: Array<{
+    id: string;
+    nis: string;
+    nisn: string;
+    nama: string;
+    kelas: string;
+    jenisKelamin: JenisKelamin;
+    tp1Praktek: number;
+    tp1Formatif: number;
+    tp2Praktek: number;
+    tp2Formatif: number;
+    tp3Praktek: number;
+    tp3Formatif: number;
+    tp4Praktek: number;
+    tp4Formatif: number;
+    nilaiSas: number;
+    uploadedAt: string | null;
+  }>;
+}

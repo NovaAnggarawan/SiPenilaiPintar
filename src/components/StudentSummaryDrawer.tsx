@@ -1,64 +1,68 @@
 import { Download, X } from 'lucide-react';
-import type { ComputedStudentReport, FormulaConfig } from '../types/grading';
+import type {
+  ComputedStudentReport,
+  FormulaConfig,
+  GradingVersion,
+} from '../types/grading';
 import { exportSingleStudentPdf } from '../utils/reportExporters';
 
 interface StudentSummaryDrawerProps {
   student: ComputedStudentReport | null;
   config: FormulaConfig;
+  gradingVersion: GradingVersion;
   onClose: () => void;
 }
 
 export function StudentSummaryDrawer({
   student,
   config,
+  gradingVersion,
   onClose,
 }: StudentSummaryDrawerProps) {
   if (!student) return null;
+  const isWeighted = gradingVersion === 'weighted';
+  const activeKet = isWeighted ? student.ketercapaianTp : student.ketercapaianTpAsli;
 
   const tpList = [
     {
       label: 'TP 1',
       praktek: student.tp1Praktek,
       formatif: student.tp1Formatif,
-      rawScore: student.tp1Raw,
       praktekHadir: student.tp1PraktekHadir,
       formatifHadir: student.tp1FormatifHadir,
-      score: student.tp1,
-      ketScore: student.ketercapaianTp.scores[0],
-      status: student.ketercapaianTp.statuses[0],
+      score: isWeighted ? student.tp1 : student.tp1Pure,
+      ketScore: activeKet.scores[0],
+      status: activeKet.statuses[0],
     },
     {
       label: 'TP 2',
       praktek: student.tp2Praktek,
       formatif: student.tp2Formatif,
-      rawScore: student.tp2Raw,
       praktekHadir: student.tp2PraktekHadir,
       formatifHadir: student.tp2FormatifHadir,
-      score: student.tp2,
-      ketScore: student.ketercapaianTp.scores[1],
-      status: student.ketercapaianTp.statuses[1],
+      score: isWeighted ? student.tp2 : student.tp2Pure,
+      ketScore: activeKet.scores[1],
+      status: activeKet.statuses[1],
     },
     {
       label: 'TP 3',
       praktek: student.tp3Praktek,
       formatif: student.tp3Formatif,
-      rawScore: student.tp3Raw,
       praktekHadir: student.tp3PraktekHadir,
       formatifHadir: student.tp3FormatifHadir,
-      score: student.tp3,
-      ketScore: student.ketercapaianTp.scores[2],
-      status: student.ketercapaianTp.statuses[2],
+      score: isWeighted ? student.tp3 : student.tp3Pure,
+      ketScore: activeKet.scores[2],
+      status: activeKet.statuses[2],
     },
     {
       label: 'TP 4',
       praktek: student.tp4Praktek,
       formatif: student.tp4Formatif,
-      rawScore: student.tp4Raw,
       praktekHadir: student.tp4PraktekHadir,
       formatifHadir: student.tp4FormatifHadir,
-      score: student.tp4,
-      ketScore: student.ketercapaianTp.scores[3],
-      status: student.ketercapaianTp.statuses[3],
+      score: isWeighted ? student.tp4 : student.tp4Pure,
+      ketScore: activeKet.scores[3],
+      status: activeKet.statuses[3],
     },
   ];
 
@@ -110,25 +114,33 @@ export function StudentSummaryDrawer({
           <section>
             <div className="grid grid-cols-3 divide-x divide-slate-200 border border-slate-200 rounded-lg bg-slate-50/50">
               <div className="p-4">
-                <p className="text-xs text-slate-500">Nilai Akademik Awal</p>
+                <p className="text-xs text-slate-500">Nilai Rapot Asli Upload</p>
                 <p className="text-2xl font-semibold font-mono-num text-slate-700 mt-1">
-                  {student.nilaiAkademikMurni}
+                  {student.nilaiRapotAsli}
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5">Sebelum faktor hadir</p>
+                <p className="text-xs text-slate-500 mt-0.5">Tanpa faktor hadir</p>
               </div>
               <div className="p-4 bg-white">
-                <p className="text-xs font-medium text-teal-700">Nilai Rapot Akhir</p>
+                <p className="text-xs font-medium text-teal-700">
+                  {isWeighted ? 'Nilai Rapot (Pembobotan)' : 'Nilai Rapot Aktif (Asli)'}
+                </p>
                 <p className="text-2xl font-bold font-mono-num text-slate-900 mt-1">
-                  {student.nilaiRapot}
+                  {isWeighted ? student.nilaiRapot : student.nilaiRapotAsli}
                 </p>
                 <p
                   className={`text-xs font-mono-num mt-0.5 font-medium ${
-                    student.selisihKonversi >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    !isWeighted
+                      ? 'text-slate-500'
+                      : student.selisihKonversi >= 0
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
                   }`}
                 >
-                  {student.selisihKonversi >= 0
-                    ? `+${student.selisihKonversi} poin penyesuaian`
-                    : `${student.selisihKonversi} poin penyesuaian`}
+                  {isWeighted
+                    ? student.selisihKonversi >= 0
+                      ? `+${student.selisihKonversi} poin penyesuaian`
+                      : `${student.selisihKonversi} poin penyesuaian`
+                    : 'Versi 2: Tanpa pembobotan'}
                 </p>
               </div>
               <div className="p-4">
@@ -189,10 +201,14 @@ export function StudentSummaryDrawer({
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900">
-                Rincian TP 1–4 (Penyesuaian Kehadiran &amp; Rentang Nilai)
+                {isWeighted
+                  ? 'Rincian TP 1–4 (Pembobotan Kehadiran)'
+                  : 'Rincian TP 1–4 (Nilai Asli Upload)'}
               </h3>
               <span className="text-xs font-mono-num text-slate-600">
-                Rata2 Upload: {student.rataRataTpRaw} · TP Akhir: {student.rataRataTp} · SAS: {student.nilaiSas}
+                {isWeighted
+                  ? `Rata2 TP: ${student.rataRataTp} · SAS: ${student.nilaiSas}`
+                  : `Rata2 TP: ${student.rataRataTpPure} · SAS: ${student.nilaiSasAsli}`}
               </span>
             </div>
             <div className="border border-slate-200 rounded-lg overflow-hidden">
@@ -202,8 +218,12 @@ export function StudentSummaryDrawer({
                     <th className="text-left font-medium px-3 py-2.5">TP</th>
                     <th className="text-right font-medium px-2 py-2.5">Prk Asli</th>
                     <th className="text-right font-medium px-2 py-2.5">Frm Asli</th>
-                    <th className="text-right font-medium px-2 py-2.5">Prk Akhir</th>
-                    <th className="text-right font-medium px-2 py-2.5">Frm Akhir</th>
+                    {isWeighted && (
+                      <>
+                        <th className="text-right font-medium px-2 py-2.5">Prk Akhir</th>
+                        <th className="text-right font-medium px-2 py-2.5">Frm Akhir</th>
+                      </>
+                    )}
                     <th className="text-right font-medium px-2 py-2.5">Rata2 TP</th>
                     <th className="text-right font-medium px-2 py-2.5">(TP+SAS)/2</th>
                     <th className="text-right font-medium px-3 py-2.5">Status</th>
@@ -215,18 +235,22 @@ export function StudentSummaryDrawer({
                       <td className="px-3 py-2.5 font-sans font-medium text-slate-800">
                         {tp.label}
                       </td>
-                      <td className="px-2 py-2.5 text-right text-slate-500">
-                        {tp.praktek <= 0 ? 'Kosong' : tp.praktek}
+                      <td className="px-2 py-2.5 text-right text-slate-600">
+                        {tp.praktek}
                       </td>
-                      <td className="px-2 py-2.5 text-right text-slate-500">
-                        {tp.formatif <= 0 ? 'Kosong' : tp.formatif}
+                      <td className="px-2 py-2.5 text-right text-slate-600">
+                        {tp.formatif}
                       </td>
-                      <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
-                        {tp.praktekHadir}
-                      </td>
-                      <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
-                        {tp.formatifHadir}
-                      </td>
+                      {isWeighted && (
+                        <>
+                          <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
+                            {tp.praktekHadir}
+                          </td>
+                          <td className="px-2 py-2.5 text-right text-slate-800 font-medium">
+                            {tp.formatifHadir}
+                          </td>
+                        </>
+                      )}
                       <td className="px-2 py-2.5 text-right font-semibold text-teal-800">
                         {tp.score}
                       </td>
@@ -258,7 +282,7 @@ export function StudentSummaryDrawer({
             <p className="text-xs text-slate-600">
               Ringkasan Ketercapaian:{' '}
               <span className="font-semibold text-slate-900">
-                {student.ketercapaianTp.summaryText}
+                {activeKet.summaryText}
               </span>
             </p>
           </section>
@@ -278,26 +302,28 @@ export function StudentSummaryDrawer({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 font-mono-num">
-                  <tr>
-                    <td className="px-4 py-2.5 font-sans text-slate-700">
-                      Skor Kehadiran
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-500">
-                      ((H×{config.bobotHadir}+S×{config.bobotSakit}+I×{config.bobotIzin}+A×{config.bobotAlpa})/{config.hariEfektif})×{config.maxNilaiKehadiran}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                      {student.nilaiKehadiran}
-                    </td>
-                  </tr>
+                  {isWeighted && (
+                    <tr>
+                      <td className="px-4 py-2.5 font-sans text-slate-700">
+                        Skor Kehadiran
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-500">
+                        ((H×{config.bobotHadir}+S×{config.bobotSakit}+I×{config.bobotIzin}+A×{config.bobotAlpa})/{config.hariEfektif})×{config.maxNilaiKehadiran}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-medium text-slate-900">
+                        {student.nilaiKehadiran}
+                      </td>
+                    </tr>
+                  )}
                   <tr>
                     <td className="px-4 py-2.5 font-sans text-slate-700">
                       Kontribusi Rata-rata TP
                     </td>
                     <td className="px-4 py-2.5 text-slate-500">
-                      {pctTP}% × {student.rataRataTp}
+                      {pctTP}% × {isWeighted ? student.rataRataTp : student.rataRataTpPure}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                      {student.kontribusiTP}
+                      {isWeighted ? student.kontribusiTP : student.kontribusiTpAsli}
                     </td>
                   </tr>
                   <tr>
@@ -305,10 +331,10 @@ export function StudentSummaryDrawer({
                       Kontribusi Nilai SAS
                     </td>
                     <td className="px-4 py-2.5 text-slate-500">
-                      {pctSAS}% × {student.nilaiSas}
+                      {pctSAS}% × {isWeighted ? student.nilaiSas : student.nilaiSasAsli}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                      {student.kontribusiSAS}
+                      {isWeighted ? student.kontribusiSAS : student.kontribusiSasAsli}
                     </td>
                   </tr>
                   <tr>
@@ -319,18 +345,18 @@ export function StudentSummaryDrawer({
                       Pembulatan bilangan bulat
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
-                      {student.nilaiRapotSebelumClamp}
+                      {isWeighted ? student.nilaiRapotSebelumClamp : student.nilaiRapotAsliSebelumClamp}
                     </td>
                   </tr>
                   <tr className="bg-teal-50/60">
                     <td className="px-4 py-3 font-sans font-semibold text-slate-900">
-                      Nilai Rapot Akhir
+                      {isWeighted ? 'Nilai Rapot Akhir (Pembobotan)' : 'Nilai Rapot Akhir (Asli Upload)'}
                     </td>
                     <td className="px-4 py-3 text-slate-600 font-sans">
                       Batas Rapot {config.minNilaiRapot}–{config.maxNilaiRapot} (bulat tanpa desimal)
                     </td>
                     <td className="px-4 py-3 text-right text-base font-bold text-teal-800">
-                      {student.nilaiRapot}
+                      {isWeighted ? student.nilaiRapot : student.nilaiRapotAsli}
                     </td>
                   </tr>
                 </tbody>
@@ -350,7 +376,7 @@ export function StudentSummaryDrawer({
           </button>
           <button
             type="button"
-            onClick={() => exportSingleStudentPdf(student, config)}
+            onClick={() => exportSingleStudentPdf(student, config, gradingVersion)}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />

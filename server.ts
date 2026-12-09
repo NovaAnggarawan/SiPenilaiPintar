@@ -833,6 +833,90 @@ async function startServer() {
     return res.json(buildStateResponse(fresh));
   });
 
+  app.post('/api/state/restore', (req, res) => {
+    const body = req.body as {
+      formulaConfig?: Partial<FormulaConfig>;
+      attendanceRecords?: Array<Record<string, unknown>>;
+      attendanceMaster?: Array<Record<string, unknown>>;
+      students?: Array<Record<string, unknown>>;
+      gradeEntries?: Array<Record<string, unknown>>;
+    };
+
+    const db = ensureDb();
+    const now = new Date().toISOString();
+
+    const rawAttendance = Array.isArray(body.attendanceRecords)
+      ? body.attendanceRecords
+      : Array.isArray(body.attendanceMaster)
+      ? body.attendanceMaster
+      : [];
+
+    const rawGrades = Array.isArray(body.gradeEntries)
+      ? body.gradeEntries
+      : Array.isArray(body.students)
+      ? body.students
+      : [];
+
+    db.formulaConfig = body.formulaConfig
+      ? normalizeFormulaConfig(body.formulaConfig, db.formulaConfig)
+      : db.formulaConfig;
+
+    db.attendanceMaster = rawAttendance
+      .map((row, idx): AttendanceMasterRecord | null => {
+        const nis = String(row.nis ?? '').trim();
+        const nisn = String(row.nisn ?? '-').trim();
+        if (!nis && !nisn) return null;
+        return {
+          nis: nis || `NIS-${idx + 1}`,
+          nisn: nisn || '-',
+          nama: String(row.nama ?? 'Siswa').trim(),
+          kelas: String(row.kelas ?? 'X-A').trim(),
+          jenisKelamin: normalizeGender(row.jenisKelamin ?? 'L'),
+          totalKehadiran: Math.min(
+            db.formulaConfig.hariEfektif,
+            normalizeCount(row.totalKehadiran ?? 0)
+          ),
+          sakit: normalizeCount(row.sakit ?? 0),
+          izin: normalizeCount(row.izin ?? 0),
+          alpa: normalizeCount(row.alpa ?? 0),
+          source: String(row.source ?? row.attendanceSource ?? 'Backup Lokal').trim(),
+          updatedAt: String(row.updatedAt ?? row.lastAttendanceSync ?? now),
+        };
+      })
+      .filter((r): r is AttendanceMasterRecord => r !== null);
+
+    db.gradeEntries = rawGrades
+      .map((row, idx): GradeEntryRecord | null => {
+        const nis = String(row.nis ?? '').trim();
+        const nisn = String(row.nisn ?? '-').trim();
+        const nama = String(row.nama ?? '').trim();
+        if (!nis && !nisn && !nama) return null;
+        return {
+          id: String(row.id ?? `std-${Date.now()}-${idx}`),
+          nis: nis || `UPL-${idx + 1}`,
+          nisn: nisn || '-',
+          nama: nama || 'Siswa',
+          kelas: String(row.kelas ?? 'X-A').trim(),
+          jenisKelamin: normalizeGender(row.jenisKelamin ?? 'L'),
+          tp1Praktek: normalizeScore(row.tp1Praktek),
+          tp1Formatif: normalizeScore(row.tp1Formatif),
+          tp2Praktek: normalizeScore(row.tp2Praktek),
+          tp2Formatif: normalizeScore(row.tp2Formatif),
+          tp3Praktek: normalizeScore(row.tp3Praktek),
+          tp3Formatif: normalizeScore(row.tp3Formatif),
+          tp4Praktek: normalizeScore(row.tp4Praktek),
+          tp4Formatif: normalizeScore(row.tp4Formatif),
+          nilaiSas: normalizeScore(row.nilaiSas),
+          uploadedAt: row.uploadedAt ? String(row.uploadedAt) : now,
+        };
+      })
+      .filter((r): r is GradeEntryRecord => r !== null);
+
+    db.lastSyncedAt = now;
+    saveDb(db);
+    return res.json(buildStateResponse(db));
+  });
+
   // ==========================================
   // GitHub OAuth & Repository Integration API
   // ==========================================

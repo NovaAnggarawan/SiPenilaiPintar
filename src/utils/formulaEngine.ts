@@ -473,6 +473,27 @@ export function computeStudentReport(
   const selisihKonversi = nilaiRapot - nilaiAkademikMurni;
   const ketercapaianTp = computeTpAchievement(tp1, tp2, tp3, tp4, sasResolved);
 
+  // Versi 2: Nilai Asli Upload (tanpa pembobotan kehadiran sama sekali)
+  const tp1Pure = Math.round((t1.praktekResolved + t1.formatifResolved) / 2);
+  const tp2Pure = Math.round((t2.praktekResolved + t2.formatifResolved) / 2);
+  const tp3Pure = Math.round((t3.praktekResolved + t3.formatifResolved) / 2);
+  const tp4Pure = Math.round((t4.praktekResolved + t4.formatifResolved) / 2);
+  const rataRataTpPure = Math.round((tp1Pure + tp2Pure + tp3Pure + tp4Pure) / 4);
+  const nilaiSasAsli = resolveRawUploadedScore(student.nilaiSas);
+  const kontribusiTpAsli = Math.round(rataRataTpPure * wTP);
+  const kontribusiSasAsli = Math.round(nilaiSasAsli * wSAS);
+  const nilaiRapotAsliSebelumClamp = Math.round(rataRataTpPure * wTP + nilaiSasAsli * wSAS);
+  const nilaiRapotAsli = Math.round(
+    clamp(nilaiRapotAsliSebelumClamp, safeConfig.minNilaiRapot, safeConfig.maxNilaiRapot)
+  );
+  const ketercapaianTpAsli = computeTpAchievement(
+    tp1Pure,
+    tp2Pure,
+    tp3Pure,
+    tp4Pure,
+    nilaiSasAsli
+  );
+
   return {
     ...student,
     tp1Praktek: t1.praktekResolved,
@@ -512,6 +533,17 @@ export function computeStudentReport(
     nilaiRapotSebelumClamp,
     nilaiRapot,
     selisihKonversi,
+    tp1Pure,
+    tp2Pure,
+    tp3Pure,
+    tp4Pure,
+    rataRataTpPure,
+    nilaiSasAsli,
+    kontribusiTpAsli,
+    kontribusiSasAsli,
+    nilaiRapotAsliSebelumClamp,
+    nilaiRapotAsli,
+    ketercapaianTpAsli,
     tierLabel,
     kategoriKehadiran,
     ketercapaianTp,

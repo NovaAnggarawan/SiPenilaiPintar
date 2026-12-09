@@ -1,7 +1,11 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
-import type { ComputedStudentReport, FormulaConfig } from '../types/grading';
+import type {
+  ComputedStudentReport,
+  FormulaConfig,
+  GradingVersion,
+} from '../types/grading';
 
 function formatDateId(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
@@ -20,18 +24,26 @@ function fmtInt(val: number | null | undefined): number {
 export function exportToExcel(
   reports: ComputedStudentReport[],
   config: FormulaConfig,
-  kelasFilter: string
+  kelasFilter: string,
+  version: GradingVersion = 'weighted'
 ) {
+  const isWeighted = version === 'weighted';
   const { schoolMeta } = config;
   const kelasLabel = kelasFilter === 'ALL' ? 'Semua Kelas' : kelasFilter;
 
   const headerRows: Array<Array<string | number>> = [
-    ['LAPORAN PENYESUAIAN NILAI RAPOT SISWA BERBASIS KEHADIRAN'],
+    [
+      isWeighted
+        ? 'LAPORAN PENYESUAIAN NILAI RAPOT SISWA BERBASIS KEHADIRAN (VERSI 1)'
+        : 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI UPLOAD TANPA PEMBOBOTAN KEHADIRAN (VERSI 2)',
+    ],
     [
       `${schoolMeta.namaSekolah} | Mata Pelajaran: ${schoolMeta.mataPelajaran} | Kelas: ${kelasLabel} | Semester: ${schoolMeta.semester} (${schoolMeta.tahunAjaran})`,
     ],
     [
-      `Formula: Kehadiran = (((H*${config.bobotHadir})+(S*${config.bobotSakit})+(I*${config.bobotIzin})+(A*${config.bobotAlpa}))/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir + ${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`,
+      isWeighted
+        ? `Formula: Kehadiran = (((H*${config.bobotHadir})+(S*${config.bobotSakit})+(I*${config.bobotIzin})+(A*${config.bobotAlpa}))/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir + ${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`
+        : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`,
     ],
     [],
     [
@@ -55,14 +67,14 @@ export function exportToExcel(
       '',
       '',
       'RATA2 TP',
-      'TP x HADIR',
+      isWeighted ? 'TP x HADIR' : 'RATA2 TP (ASLI)',
       'NILAI SAS',
-      'NILAI RAPOT',
+      isWeighted ? 'NILAI RAPOT' : 'NILAI RAPOT (ASLI)',
       'TINGKAT KETERCAPAIAN TP (R & T)',
       '',
       '',
       '',
-      'NILAI AKADEMIK AWAL',
+      'NILAI RAPOT ASLI',
       'SELISIH KONVERSI',
     ],
     [
@@ -98,37 +110,44 @@ export function exportToExcel(
     ],
   ];
 
-  const dataRows = reports.map((r, idx) => [
-    idx + 1,
-    r.nis,
-    r.nisn,
-    r.nama,
-    r.kelas,
-    r.jenisKelamin,
-    `${r.totalKehadiran}/${config.hariEfektif} (${r.persentaseKehadiran}%)`,
-    fmtInt(r.tp1PraktekHadir),
-    fmtInt(r.tp1FormatifHadir),
-    fmtInt(r.tp1),
-    fmtInt(r.tp2PraktekHadir),
-    fmtInt(r.tp2FormatifHadir),
-    fmtInt(r.tp2),
-    fmtInt(r.tp3PraktekHadir),
-    fmtInt(r.tp3FormatifHadir),
-    fmtInt(r.tp3),
-    fmtInt(r.tp4PraktekHadir),
-    fmtInt(r.tp4FormatifHadir),
-    fmtInt(r.tp4),
-    fmtInt(r.rataRataTpRaw),
-    fmtInt(r.rataRataTp),
-    fmtInt(r.nilaiSas),
-    fmtInt(r.nilaiRapot),
-    r.ketercapaianTp.statuses[0],
-    r.ketercapaianTp.statuses[1],
-    r.ketercapaianTp.statuses[2],
-    r.ketercapaianTp.statuses[3],
-    fmtInt(r.nilaiAkademikMurni),
-    r.selisihKonversi > 0 ? `+${fmtInt(r.selisihKonversi)}` : fmtInt(r.selisihKonversi),
-  ]);
+  const dataRows = reports.map((r, idx) => {
+    const ket = isWeighted ? r.ketercapaianTp : r.ketercapaianTpAsli;
+    return [
+      idx + 1,
+      r.nis,
+      r.nisn,
+      r.nama,
+      r.kelas,
+      r.jenisKelamin,
+      `${r.totalKehadiran}/${config.hariEfektif} (${r.persentaseKehadiran}%)`,
+      fmtInt(isWeighted ? r.tp1PraktekHadir : r.tp1Praktek),
+      fmtInt(isWeighted ? r.tp1FormatifHadir : r.tp1Formatif),
+      fmtInt(isWeighted ? r.tp1 : r.tp1Pure),
+      fmtInt(isWeighted ? r.tp2PraktekHadir : r.tp2Praktek),
+      fmtInt(isWeighted ? r.tp2FormatifHadir : r.tp2Formatif),
+      fmtInt(isWeighted ? r.tp2 : r.tp2Pure),
+      fmtInt(isWeighted ? r.tp3PraktekHadir : r.tp3Praktek),
+      fmtInt(isWeighted ? r.tp3FormatifHadir : r.tp3Formatif),
+      fmtInt(isWeighted ? r.tp3 : r.tp3Pure),
+      fmtInt(isWeighted ? r.tp4PraktekHadir : r.tp4Praktek),
+      fmtInt(isWeighted ? r.tp4FormatifHadir : r.tp4Formatif),
+      fmtInt(isWeighted ? r.tp4 : r.tp4Pure),
+      fmtInt(isWeighted ? r.rataRataTpRaw : r.rataRataTpPure),
+      fmtInt(isWeighted ? r.rataRataTp : r.rataRataTpPure),
+      fmtInt(isWeighted ? r.nilaiSas : r.nilaiSasAsli),
+      fmtInt(isWeighted ? r.nilaiRapot : r.nilaiRapotAsli),
+      ket.statuses[0],
+      ket.statuses[1],
+      ket.statuses[2],
+      ket.statuses[3],
+      fmtInt(r.nilaiRapotAsli),
+      isWeighted
+        ? r.selisihKonversi > 0
+          ? `+${fmtInt(r.selisihKonversi)}`
+          : fmtInt(r.selisihKonversi)
+        : 0,
+    ];
+  });
 
   const wsMain = XLSX.utils.aoa_to_sheet([...headerRows, ...dataRows]);
   wsMain['!merges'] = [
@@ -232,14 +251,17 @@ export function exportToExcel(
   XLSX.utils.book_append_sheet(wb, wsDetail, 'Transparansi Pembobotan');
 
   const safeKelas = kelasLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
-  XLSX.writeFile(wb, `Laporan_Nilai_Rapot_${safeKelas}_${schoolMeta.semester}.xlsx`);
+  const suffix = isWeighted ? 'Pembobotan_Kehadiran' : 'Nilai_Asli_Upload';
+  XLSX.writeFile(wb, `Laporan_Nilai_Rapot_${suffix}_${safeKelas}_${schoolMeta.semester}.xlsx`);
 }
 
 export function exportToPdf(
   reports: ComputedStudentReport[],
   config: FormulaConfig,
-  kelasFilter: string
+  kelasFilter: string,
+  version: GradingVersion = 'weighted'
 ) {
+  const isWeighted = version === 'weighted';
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const { schoolMeta } = config;
   const kelasLabel = kelasFilter === 'ALL' ? 'Semua Kelas' : kelasFilter;
@@ -247,7 +269,13 @@ export function exportToPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
-  doc.text('LAPORAN PENYESUAIAN NILAI RAPOT BERBASIS KEHADIRAN', 10, 12);
+  doc.text(
+    isWeighted
+      ? 'LAPORAN PENYESUAIAN NILAI RAPOT BERBASIS KEHADIRAN (VERSI 1)'
+      : 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI UPLOAD TANPA PEMBOBOTAN (VERSI 2)',
+    10,
+    12
+  );
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -261,7 +289,9 @@ export function exportToPdf(
   doc.setFontSize(7.1);
   doc.setTextColor(15, 118, 110);
   doc.text(
-    `Formula: Hadir = ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir+${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`,
+    isWeighted
+      ? `Formula: Hadir = ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir+${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`
+      : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`,
     10,
     22.5
   );
@@ -294,9 +324,14 @@ export function exportToPdf(
         { content: 'KLS', rowSpan: 3 },
         { content: 'JK', rowSpan: 3 },
         { content: 'KEHADIRAN', rowSpan: 3 },
-        { content: 'NILAI PER TP 1-4 (PENYESUAIAN KEHADIRAN)', colSpan: 12 },
+        {
+          content: isWeighted
+            ? 'NILAI PER TP 1-4 (PENYESUAIAN KEHADIRAN)'
+            : 'NILAI PER TP 1-4 (NILAI ASLI UPLOAD)',
+          colSpan: 12,
+        },
         { content: 'RATA2 TP', rowSpan: 3 },
-        { content: 'TPxHDR', rowSpan: 3 },
+        { content: isWeighted ? 'TPxHDR' : 'TP ASLI', rowSpan: 3 },
         { content: 'SAS', rowSpan: 3 },
         { content: 'RAPOT', rowSpan: 3 },
         { content: 'TINGKAT KETERCAPAIAN TP', colSpan: 4 },
@@ -313,35 +348,38 @@ export function exportToPdf(
       ],
       ['Prk', 'Frm', 'Rt2', 'Prk', 'Frm', 'Rt2', 'Prk', 'Frm', 'Rt2', 'Prk', 'Frm', 'Rt2'],
     ],
-    body: reports.map((r, idx) => [
-      idx + 1,
-      r.nis,
-      r.nisn,
-      r.nama,
-      r.kelas,
-      r.jenisKelamin,
-      `${r.totalKehadiran}/${config.hariEfektif} (${r.persentaseKehadiran}%)`,
-      fmtInt(r.tp1PraktekHadir),
-      fmtInt(r.tp1FormatifHadir),
-      fmtInt(r.tp1),
-      fmtInt(r.tp2PraktekHadir),
-      fmtInt(r.tp2FormatifHadir),
-      fmtInt(r.tp2),
-      fmtInt(r.tp3PraktekHadir),
-      fmtInt(r.tp3FormatifHadir),
-      fmtInt(r.tp3),
-      fmtInt(r.tp4PraktekHadir),
-      fmtInt(r.tp4FormatifHadir),
-      fmtInt(r.tp4),
-      fmtInt(r.rataRataTpRaw),
-      fmtInt(r.rataRataTp),
-      fmtInt(r.nilaiSas),
-      fmtInt(r.nilaiRapot),
-      r.ketercapaianTp.statuses[0],
-      r.ketercapaianTp.statuses[1],
-      r.ketercapaianTp.statuses[2],
-      r.ketercapaianTp.statuses[3],
-    ]),
+    body: reports.map((r, idx) => {
+      const ket = isWeighted ? r.ketercapaianTp : r.ketercapaianTpAsli;
+      return [
+        idx + 1,
+        r.nis,
+        r.nisn,
+        r.nama,
+        r.kelas,
+        r.jenisKelamin,
+        `${r.totalKehadiran}/${config.hariEfektif} (${r.persentaseKehadiran}%)`,
+        fmtInt(isWeighted ? r.tp1PraktekHadir : r.tp1Praktek),
+        fmtInt(isWeighted ? r.tp1FormatifHadir : r.tp1Formatif),
+        fmtInt(isWeighted ? r.tp1 : r.tp1Pure),
+        fmtInt(isWeighted ? r.tp2PraktekHadir : r.tp2Praktek),
+        fmtInt(isWeighted ? r.tp2FormatifHadir : r.tp2Formatif),
+        fmtInt(isWeighted ? r.tp2 : r.tp2Pure),
+        fmtInt(isWeighted ? r.tp3PraktekHadir : r.tp3Praktek),
+        fmtInt(isWeighted ? r.tp3FormatifHadir : r.tp3Formatif),
+        fmtInt(isWeighted ? r.tp3 : r.tp3Pure),
+        fmtInt(isWeighted ? r.tp4PraktekHadir : r.tp4Praktek),
+        fmtInt(isWeighted ? r.tp4FormatifHadir : r.tp4Formatif),
+        fmtInt(isWeighted ? r.tp4 : r.tp4Pure),
+        fmtInt(isWeighted ? r.rataRataTpRaw : r.rataRataTpPure),
+        fmtInt(isWeighted ? r.rataRataTp : r.rataRataTpPure),
+        fmtInt(isWeighted ? r.nilaiSas : r.nilaiSasAsli),
+        fmtInt(isWeighted ? r.nilaiRapot : r.nilaiRapotAsli),
+        ket.statuses[0],
+        ket.statuses[1],
+        ket.statuses[2],
+        ket.statuses[3],
+      ];
+    }),
     columnStyles: {
       0: { halign: 'center', cellWidth: 6 },
       1: { halign: 'center', cellWidth: 14 },
@@ -412,20 +450,30 @@ export function exportToPdf(
   doc.text(schoolMeta.guruPengampu, 225, signY + 25);
 
   const safeKelas = kelasLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
-  doc.save(`Laporan_Nilai_Rapot_${safeKelas}_${schoolMeta.semester}.pdf`);
+  const suffix = isWeighted ? 'Pembobotan_Kehadiran' : 'Nilai_Asli_Upload';
+  doc.save(`Laporan_Nilai_Rapot_${suffix}_${safeKelas}_${schoolMeta.semester}.pdf`);
 }
 
 export function exportSingleStudentPdf(
   report: ComputedStudentReport,
-  config: FormulaConfig
+  config: FormulaConfig,
+  version: GradingVersion = 'weighted'
 ) {
+  const isWeighted = version === 'weighted';
+  const activeKet = isWeighted ? report.ketercapaianTp : report.ketercapaianTpAsli;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const { schoolMeta } = config;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   doc.setTextColor(15, 23, 42);
-  doc.text('LAPORAN RINGKASAN NILAI & KEHADIRAN SISWA', 15, 18);
+  doc.text(
+    isWeighted
+      ? 'LAPORAN RINGKASAN NILAI & KEHADIRAN SISWA (VERSI 1)'
+      : 'LAPORAN RINGKASAN NILAI ASLI SISWA — TANPA PEMBOBOTAN (VERSI 2)',
+    15,
+    18
+  );
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
@@ -497,46 +545,64 @@ export function exportSingleStudentPdf(
     body: [
       [
         'TP 1',
-        report.tp1Praktek <= 0 ? 'Kosong (0)' : fmtInt(report.tp1Praktek),
-        report.tp1Formatif <= 0 ? 'Kosong (0)' : fmtInt(report.tp1Formatif),
-        fmtInt(report.tp1PraktekHadir),
-        fmtInt(report.tp1FormatifHadir),
-        fmtInt(report.tp1),
-        fmtInt(report.ketercapaianTp.scores[0]),
-        formatTpKet(report.ketercapaianTp.statuses[0]),
+        fmtInt(report.tp1Praktek),
+        fmtInt(report.tp1Formatif),
+        fmtInt(isWeighted ? report.tp1PraktekHadir : report.tp1Praktek),
+        fmtInt(isWeighted ? report.tp1FormatifHadir : report.tp1Formatif),
+        fmtInt(isWeighted ? report.tp1 : report.tp1Pure),
+        fmtInt(activeKet.scores[0]),
+        formatTpKet(activeKet.statuses[0]),
       ],
       [
         'TP 2',
-        report.tp2Praktek <= 0 ? 'Kosong (0)' : fmtInt(report.tp2Praktek),
-        report.tp2Formatif <= 0 ? 'Kosong (0)' : fmtInt(report.tp2Formatif),
-        fmtInt(report.tp2PraktekHadir),
-        fmtInt(report.tp2FormatifHadir),
-        fmtInt(report.tp2),
-        fmtInt(report.ketercapaianTp.scores[1]),
-        formatTpKet(report.ketercapaianTp.statuses[1]),
+        fmtInt(report.tp2Praktek),
+        fmtInt(report.tp2Formatif),
+        fmtInt(isWeighted ? report.tp2PraktekHadir : report.tp2Praktek),
+        fmtInt(isWeighted ? report.tp2FormatifHadir : report.tp2Formatif),
+        fmtInt(isWeighted ? report.tp2 : report.tp2Pure),
+        fmtInt(activeKet.scores[1]),
+        formatTpKet(activeKet.statuses[1]),
       ],
       [
         'TP 3',
-        report.tp3Praktek <= 0 ? 'Kosong (0)' : fmtInt(report.tp3Praktek),
-        report.tp3Formatif <= 0 ? 'Kosong (0)' : fmtInt(report.tp3Formatif),
-        fmtInt(report.tp3PraktekHadir),
-        fmtInt(report.tp3FormatifHadir),
-        fmtInt(report.tp3),
-        fmtInt(report.ketercapaianTp.scores[2]),
-        formatTpKet(report.ketercapaianTp.statuses[2]),
+        fmtInt(report.tp3Praktek),
+        fmtInt(report.tp3Formatif),
+        fmtInt(isWeighted ? report.tp3PraktekHadir : report.tp3Praktek),
+        fmtInt(isWeighted ? report.tp3FormatifHadir : report.tp3Formatif),
+        fmtInt(isWeighted ? report.tp3 : report.tp3Pure),
+        fmtInt(activeKet.scores[2]),
+        formatTpKet(activeKet.statuses[2]),
       ],
       [
         'TP 4',
-        report.tp4Praktek <= 0 ? 'Kosong (0)' : fmtInt(report.tp4Praktek),
-        report.tp4Formatif <= 0 ? 'Kosong (0)' : fmtInt(report.tp4Formatif),
-        fmtInt(report.tp4PraktekHadir),
-        fmtInt(report.tp4FormatifHadir),
-        fmtInt(report.tp4),
-        fmtInt(report.ketercapaianTp.scores[3]),
-        formatTpKet(report.ketercapaianTp.statuses[3]),
+        fmtInt(report.tp4Praktek),
+        fmtInt(report.tp4Formatif),
+        fmtInt(isWeighted ? report.tp4PraktekHadir : report.tp4Praktek),
+        fmtInt(isWeighted ? report.tp4FormatifHadir : report.tp4Formatif),
+        fmtInt(isWeighted ? report.tp4 : report.tp4Pure),
+        fmtInt(activeKet.scores[3]),
+        formatTpKet(activeKet.statuses[3]),
       ],
-      ['Rata-rata Keseluruhan TP', '-', '-', '-', '-', fmtInt(report.rataRataTp), '-', 'Rata-rata TP 1-4'],
-      ['Nilai SAS', '-', '-', '-', '-', fmtInt(report.nilaiSas), '-', 'Sumatif Akhir Semester'],
+      [
+        'Rata-rata Keseluruhan TP',
+        '-',
+        '-',
+        '-',
+        '-',
+        fmtInt(isWeighted ? report.rataRataTp : report.rataRataTpPure),
+        '-',
+        'Rata-rata TP 1-4',
+      ],
+      [
+        'Nilai SAS',
+        '-',
+        '-',
+        '-',
+        '-',
+        fmtInt(isWeighted ? report.nilaiSas : report.nilaiSasAsli),
+        '-',
+        'Sumatif Akhir Semester',
+      ],
     ],
   });
 
@@ -550,12 +616,42 @@ export function exportSingleStudentPdf(
     styles: { fontSize: 9, cellPadding: 2.8 },
     head: [['Komponen Formula Konversi Transparan', 'Perhitungan', 'Poin']],
     body: [
-      ['Skor Kehadiran', `((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif})*${config.maxNilaiKehadiran}`, String(fmtInt(report.nilaiKehadiran))],
-      ['Kontribusi Rata-rata TP', `${config.bobotTP}% x ${fmtInt(report.rataRataTp)}`, String(fmtInt(report.kontribusiTP))],
-      ['Kontribusi Nilai SAS', `${config.bobotSAS}% x ${fmtInt(report.nilaiSas)}`, String(fmtInt(report.kontribusiSAS))],
-      ['Nilai Rapot Sebelum Min-Maks', 'Pembulatan bilangan bulat', String(fmtInt(report.nilaiRapotSebelumClamp))],
-      ['Nilai Akademik Awal (Pembanding)', 'Tanpa faktor kehadiran', String(fmtInt(report.nilaiAkademikMurni))],
-      ['NILAI RAPOT AKHIR', `Batas ${config.minNilaiRapot}-${config.maxNilaiRapot} (bulat tanpa desimal)`, String(fmtInt(report.nilaiRapot))],
+      ...(isWeighted
+        ? [
+            [
+              'Skor Kehadiran',
+              `((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif})*${config.maxNilaiKehadiran}`,
+              String(fmtInt(report.nilaiKehadiran)),
+            ],
+          ]
+        : []),
+      [
+        'Kontribusi Rata-rata TP',
+        `${config.bobotTP}% x ${fmtInt(isWeighted ? report.rataRataTp : report.rataRataTpPure)}`,
+        String(fmtInt(isWeighted ? report.kontribusiTP : report.kontribusiTpAsli)),
+      ],
+      [
+        'Kontribusi Nilai SAS',
+        `${config.bobotSAS}% x ${fmtInt(isWeighted ? report.nilaiSas : report.nilaiSasAsli)}`,
+        String(fmtInt(isWeighted ? report.kontribusiSAS : report.kontribusiSasAsli)),
+      ],
+      [
+        'Nilai Rapot Sebelum Min-Maks',
+        'Pembulatan bilangan bulat',
+        String(
+          fmtInt(isWeighted ? report.nilaiRapotSebelumClamp : report.nilaiRapotAsliSebelumClamp)
+        ),
+      ],
+      [
+        'Nilai Rapot Asli (Tanpa Kehadiran)',
+        'Murni nilai upload',
+        String(fmtInt(report.nilaiRapotAsli)),
+      ],
+      [
+        isWeighted ? 'NILAI RAPOT AKHIR (PEMBOBOTAN)' : 'NILAI RAPOT AKHIR (ASLI UPLOAD)',
+        `Batas ${config.minNilaiRapot}-${config.maxNilaiRapot} (bulat tanpa desimal)`,
+        String(fmtInt(isWeighted ? report.nilaiRapot : report.nilaiRapotAsli)),
+      ],
     ],
   });
 
@@ -563,7 +659,7 @@ export function exportSingleStudentPdf(
     (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 215;
   doc.setFontSize(9);
   doc.setTextColor(51, 65, 85);
-  doc.text(`Tingkat Ketercapaian TP: ${report.ketercapaianTp.summaryText}`, 15, afterFormulaY + 10);
+  doc.text(`Tingkat Ketercapaian TP: ${activeKet.summaryText}`, 15, afterFormulaY + 10);
   doc.text(`Guru Pengampu: ${schoolMeta.guruPengampu}`, 15, afterFormulaY + 22);
 
   doc.save(`Ringkasan_Nilai_${report.nis}_${report.nama.replace(/\s+/g, '_')}.pdf`);

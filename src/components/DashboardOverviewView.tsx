@@ -1,0 +1,571 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  FileSpreadsheet,
+  FileText,
+  RefreshCw,
+  Table2,
+  Upload,
+} from 'lucide-react';
+import type {
+  AttendanceDbStatus,
+  ComputedStudentReport,
+  FormulaConfig,
+  GradingVersion,
+} from '../types/grading';
+import { exportToExcel, exportToPdf } from '../utils/reportExporters';
+
+interface DashboardOverviewViewProps {
+  reports: ComputedStudentReport[];
+  formulaConfig: FormulaConfig;
+  attendanceStatus: AttendanceDbStatus;
+  gradingVersion: GradingVersion;
+  onChangeGradingVersion: (version: GradingVersion) => void;
+  kelasFilter: string;
+  onChangeKelasFilter: (kelas: string) => void;
+  onSelectStudent: (student: ComputedStudentReport) => void;
+  onQuickSyncAttendance: () => Promise<void>;
+  onNavigateTab: (tab: 'ledger' | 'upload' | 'formula' | 'attendance') => void;
+}
+
+export function DashboardOverviewView({
+  reports,
+  formulaConfig,
+  attendanceStatus,
+  gradingVersion,
+  onChangeGradingVersion,
+  kelasFilter,
+  onChangeKelasFilter,
+  onSelectStudent,
+  onQuickSyncAttendance,
+  onNavigateTab,
+}: DashboardOverviewViewProps) {
+  const isWeighted = gradingVersion === 'weighted';
+  const [syncing, setSyncing] = useState(false);
+
+  const availableClasses = useMemo(() => {
+    const set = new Set(reports.map((r) => r.kelas));
+    return Array.from(set).sort();
+  }, [reports]);
+
+  const filteredReports = useMemo(() => {
+    if (kelasFilter === 'ALL') return reports;
+    return reports.filter((r) => r.kelas === kelasFilter);
+  }, [reports, kelasFilter]);
+
+  const stats = useMemo(() => {
+    if (filteredReports.length === 0) {
+      return {
+        avgRapot: 0,
+        avgAkademik: 0,
+        avgKehadiran: 0,
+        fullCount: 0,
+        izinSakitCount: 0,
+        alpaCount: 0,
+      };
+    }
+    const sumRapot = filteredReports.reduce(
+      (acc, r) => acc + (isWeighted ? r.nilaiRapot : r.nilaiRapotAsli),
+      0
+    );
+    const sumAkademik = filteredReports.reduce((acc, r) => acc + r.nilaiRapotAsli, 0);
+    const sumHadir = filteredReports.reduce((acc, r) => acc + r.persentaseKehadiran, 0);
+    const fullCount = filteredReports.filter(
+      (r) => r.tierLabel === 'Hadir Penuh (100%)'
+    ).length;
+    const izinSakitCount = filteredReports.filter(
+      (r) => r.tierLabel === 'Pernah Absen (Sakit/Izin)'
+    ).length;
+    const alpaCount = filteredReports.filter((r) => r.tierLabel === 'Ada Alpa').length;
+
+    return {
+      avgRapot: Math.round(sumRapot / filteredReports.length),
+      avgAkademik: Math.round(sumAkademik / filteredReports.length),
+      avgKehadiran: Math.round(sumHadir / filteredReports.length),
+      fullCount,
+      izinSakitCount,
+      alpaCount,
+    };
+  }, [filteredReports, isWeighted]);
+
+  const classBreakdown = useMemo(() => {
+    const map = new Map<string, ComputedStudentReport[]>();
+    for (const r of reports) {
+      const list = map.get(r.kelas) ?? [];
+      list.push(r);
+      map.set(r.kelas, list);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([kelas, list]) => {
+        const count = list.length;
+        const avgHadir = Math.round(
+          list.reduce((sum, item) => sum + item.persentaseKehadiran, 0) / count
+        );
+        const avgAsli = Math.round(
+          list.reduce((sum, item) => sum + item.nilaiRapotAsli, 0) / count
+        );
+        const avgWeighted = Math.round(
+          list.reduce((sum, item) => sum + item.nilaiRapot, 0) / count
+        );
+        const alpaStudents = list.filter((item) => item.alpa > 0).length;
+        return {
+          kelas,
+          count,
+          avgHadir,
+          avgAsli,
+          avgWeighted,
+          alpaStudents,
+        };
+      });
+  }, [reports]);
+
+  const chartSamples = useMemo(() => {
+    if (filteredReports.length <= 9) return filteredReports;
+    const sortedByRapot = [...filteredReports].sort((a, b) =>
+      isWeighted ? b.nilaiRapot - a.nilaiRapot : b.nilaiRapotAsli - a.nilaiRapotAsli
+    );
+    return [...sortedByRapot.slice(0, 6), ...sortedByRapot.slice(-3)];
+  }, [filteredReports, isWeighted]);
+
+  async function handleSync() {
+    setSyncing(true);
+    try {
+      await onQuickSyncAttendance();
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Header Dashboard */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <p className="text-xs font-medium text-slate-500">
+            {formulaConfig.schoolMeta.namaSekolah} · {formulaConfig.schoolMeta.mataPelajaran} · Semester {formulaConfig.schoolMeta.semester} {formulaConfig.schoolMeta.tahunAjaran}
+          </p>
+          <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mt-1">
+            Dashboard Ringkasan Nilai
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleSync}
+            disabled={syncing}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? 'Menyinkronkan...' : 'Sinkron Absensi'}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportToExcel(filteredReports, formulaConfig, kelasFilter, gradingVersion)
+            }
+            disabled={filteredReports.length === 0}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            Ekspor Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportToPdf(filteredReports, formulaConfig, kelasFilter, gradingVersion)
+            }
+            disabled={filteredReports.length === 0}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Ekspor PDF (.pdf)
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('ledger')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Table2 className="w-3.5 h-3.5" />
+            Buka Leger &amp; Rapot
+          </button>
+        </div>
+      </div>
+
+      {/* Pemilih 2 Versi & Filter Kelas */}
+      <div className="bg-white border border-slate-200 rounded-lg p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-slate-900">
+            Versi Perhitungan Aktif
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {isWeighted
+              ? 'Versi 1 aktif: Praktek & Formatif disesuaikan dengan skor kehadiran sebelum digabungkan ke Nilai Rapot.'
+              : 'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa pembobotan kehadiran.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <select
+            value={kelasFilter}
+            onChange={(e) => onChangeKelasFilter(e.target.value)}
+            aria-label="Filter Kelas Dashboard"
+            className="px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="ALL">Semua Kelas</option>
+            {availableClasses.map((k) => (
+              <option key={k} value={k}>
+                Kelas {k}
+              </option>
+            ))}
+          </select>
+
+          <div className="inline-flex flex-wrap items-center rounded-lg border border-slate-300 bg-slate-100 p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => onChangeGradingVersion('weighted')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                isWeighted
+                  ? 'bg-teal-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              Versi 1: Pembobotan Kehadiran
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeGradingVersion('raw')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                !isWeighted
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              Versi 2: Nilai Asli Upload
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 4-Column KPI Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 bg-white border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+        <div className="p-5">
+          <p className="text-xs font-medium text-slate-500">Populasi &amp; Rata Kehadiran</p>
+          <div className="mt-2 flex items-baseline gap-2.5">
+            <span className="text-2xl font-bold font-mono-num text-slate-900">
+              {stats.avgKehadiran}%
+            </span>
+            <span className="text-xs font-mono-num text-slate-500">
+              · {filteredReports.length} siswa
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1.5">
+            Basis {formulaConfig.hariEfektif} hari efektif ·{' '}
+            <button
+              type="button"
+              onClick={() => onNavigateTab('attendance')}
+              className="text-teal-700 hover:underline font-medium"
+            >
+              {attendanceStatus.totalRecords} di DB Absensi
+            </button>
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="text-xs font-medium text-slate-500">
+            {isWeighted
+              ? 'Rata-rata Nilai Rapot (Pembobotan)'
+              : 'Rata-rata Nilai Rapot (Asli Upload)'}
+          </p>
+          <div className="mt-2 flex items-baseline gap-2.5">
+            <span className="text-2xl font-bold font-mono-num text-slate-900">
+              {stats.avgRapot}
+            </span>
+            {isWeighted && (
+              <span className="text-xs font-mono-num text-slate-500">
+                vs {stats.avgAkademik} asli
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
+            {isWeighted ? (
+              <>
+                Selisih rata-rata:{' '}
+                <span
+                  className={
+                    stats.avgRapot - stats.avgAkademik >= 0
+                      ? 'text-emerald-700 font-semibold'
+                      : 'text-rose-700 font-semibold'
+                  }
+                >
+                  {stats.avgRapot - stats.avgAkademik >= 0 ? '+' : ''}
+                  {stats.avgRapot - stats.avgAkademik} poin
+                </span>
+              </>
+            ) : (
+              'Murni dari file upload (tanpa bobot kehadiran)'
+            )}
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="text-xs font-medium text-slate-500">Hierarki Kedisiplinan</p>
+          <div className="mt-2 flex items-baseline gap-2.5 flex-wrap">
+            <span className="text-xl font-bold font-mono-num text-emerald-700">
+              {stats.fullCount}
+            </span>
+            <span className="text-xs text-slate-600">Penuh</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-lg font-semibold font-mono-num text-amber-700">
+              {stats.izinSakitCount}
+            </span>
+            <span className="text-xs text-slate-600">Izin/Sakit</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-lg font-semibold font-mono-num text-rose-700">
+              {stats.alpaCount}
+            </span>
+            <span className="text-xs text-slate-600">Alpa</span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
+            {isWeighted
+              ? `Skor Hadir Maks ${formulaConfig.maxNilaiKehadiran} · Porsi ${formulaConfig.bobotKehadiranKomponen}% Hadir + ${formulaConfig.bobotNilaiAsliKomponen}% Asli`
+              : 'Kehadiran tidak memengaruhi nilai pada Versi 2'}
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="text-xs font-medium text-slate-500">Formula Aktif</p>
+          <p className="mt-2 text-sm font-semibold font-mono-num text-slate-900">
+            {formulaConfig.bobotTP}% Rata2 TP · {formulaConfig.bobotSAS}% SAS
+          </p>
+          <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
+            {isWeighted ? (
+              <>
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→{formulaConfig.maxNilaiPraktekFormatif}{' '}
+              </>
+            ) : (
+              <>
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Nilai TP &amp; SAS murni sesuai upload{' '}
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigateTab('formula')}
+              className="font-sans text-teal-700 hover:underline font-medium"
+            >
+              Ubah
+            </button>
+          </p>
+        </div>
+      </div>
+
+      {reports.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-lg p-12 text-center space-y-3">
+          <p className="text-sm font-medium text-slate-900">
+            Belum ada data nilai siswa di ruang kerja saat ini.
+          </p>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Unggah file nilai Excel/CSV atau masukkan nilai siswa secara manual agar ringkasan dashboard dan leger rapot otomatis terbentuk.
+          </p>
+          <div className="pt-1 flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('upload')}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Upload Nilai Siswa
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Ringkasan Per Kelas */}
+          {classBreakdown.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Rekapitulasi Per Kelas
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pilih kelas untuk langsung melihat rincian tabel Leger &amp; Rapot.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeKelasFilter('ALL');
+                    onNavigateTab('ledger');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 hover:text-teal-800 whitespace-nowrap"
+                >
+                  Lihat Semua di Leger
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="px-5 py-2.5 text-left font-semibold">Kelas</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Jumlah Siswa</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Kehadiran</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Siswa Ada Alpa</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Rapot Asli</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Rapot Pembobotan</th>
+                      <th className="px-5 py-2.5 text-right font-semibold">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {classBreakdown.map((cls) => {
+                      const diff = cls.avgWeighted - cls.avgAsli;
+                      return (
+                        <tr key={cls.kelas} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-5 py-3 font-semibold text-slate-900">
+                            Kelas {cls.kelas}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-num text-slate-700">
+                            {cls.count} siswa
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-num text-slate-700">
+                            {cls.avgHadir}%
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-num text-slate-700">
+                            {cls.alpaStudents}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-num font-semibold text-slate-800">
+                            {cls.avgAsli}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-num font-bold text-slate-900">
+                            {cls.avgWeighted}{' '}
+                            <span
+                              className={`text-[11px] font-medium ${
+                                diff >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              ({diff >= 0 ? `+${diff}` : diff})
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onChangeKelasFilter(cls.kelas);
+                                onNavigateTab('ledger');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded hover:bg-teal-100 transition-colors whitespace-nowrap"
+                            >
+                              Buka Leger
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Visual Perbandingan Dampak Konversi */}
+          {chartSamples.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    {isWeighted
+                      ? 'Visualisasi Transparansi Konversi: Nilai Asli vs Nilai Rapot (Pembobotan)'
+                      : 'Ringkasan Nilai Rapot Versi Asli Upload (Tanpa Pembobotan Kehadiran)'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {isWeighted
+                      ? 'Klik nama siswa untuk melihat rincian perhitungannya.'
+                      : 'Menampilkan nilai rapot murni dari Praktek, Formatif, dan SAS yang diupload.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 bg-slate-300 inline-block rounded-xs" />
+                    Nilai Rapot Asli
+                  </span>
+                  {isWeighted && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-teal-700 inline-block rounded-xs" />
+                      Nilai Rapot (Pembobotan Hadir)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-3 pt-1">
+                {chartSamples.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => onSelectStudent(s)}
+                    className="text-left group py-1.5 border-b border-slate-100 hover:bg-slate-50/70 rounded px-1.5 -mx-1.5 transition-colors"
+                  >
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="font-medium text-slate-800 truncate max-w-[165px] group-hover:text-teal-800">
+                        {s.nama}
+                      </span>
+                      <span className="font-mono-num text-[11px] text-slate-500 shrink-0">
+                        Hadir {s.persentaseKehadiran}% · A:{s.alpa}
+                        {isWeighted && (
+                          <>
+                            {' · '}
+                            <span
+                              className={
+                                s.selisihKonversi >= 0
+                                  ? 'text-emerald-700 font-semibold'
+                                  : 'text-rose-700 font-semibold'
+                              }
+                            >
+                              {s.selisihKonversi >= 0
+                                ? `+${s.selisihKonversi}`
+                                : s.selisihKonversi}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-1.5 bg-slate-100 rounded-xs overflow-hidden">
+                          <div
+                            className={`h-full ${isWeighted ? 'bg-slate-300' : 'bg-slate-800'}`}
+                            style={{ width: `${Math.min(100, s.nilaiRapotAsli)}%` }}
+                          />
+                        </div>
+                        <span className="w-8 text-right text-[11px] font-mono-num text-slate-600 font-semibold">
+                          {s.nilaiRapotAsli}
+                        </span>
+                      </div>
+                      {isWeighted && (
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2 bg-slate-100 rounded-xs overflow-hidden">
+                            <div
+                              className={`h-full ${
+                                s.selisihKonversi >= 0 ? 'bg-teal-700' : 'bg-rose-600'
+                              }`}
+                              style={{ width: `${Math.min(100, s.nilaiRapot)}%` }}
+                            />
+                          </div>
+                          <span className="w-8 text-right text-[11px] font-mono-num font-bold text-slate-900">
+                            {s.nilaiRapot}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

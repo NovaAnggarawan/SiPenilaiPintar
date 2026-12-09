@@ -10,9 +10,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {
-  AttendanceDbStatus,
   ComputedStudentReport,
   FormulaConfig,
+  GradingVersion,
 } from '../types/grading';
 import {
   calcAttendanceScoreRaw,
@@ -35,14 +35,15 @@ export interface StudentGradePatch {
 interface LedgerDashboardViewProps {
   reports: ComputedStudentReport[];
   formulaConfig: FormulaConfig;
-  attendanceStatus: AttendanceDbStatus;
+  gradingVersion: GradingVersion;
+  onChangeGradingVersion: (version: GradingVersion) => void;
   kelasFilter: string;
   onChangeKelasFilter: (kelas: string) => void;
   onSelectStudent: (student: ComputedStudentReport) => void;
   onUpdateStudentGrades: (id: string, patch: StudentGradePatch) => Promise<void>;
   onDeleteStudent: (id: string) => Promise<void>;
   onQuickSyncAttendance: () => Promise<void>;
-  onNavigateTab: (tab: 'upload' | 'formula' | 'attendance') => void;
+  onNavigateTab: (tab: 'dashboard' | 'upload' | 'formula' | 'attendance') => void;
 }
 
 type SortKey = 'no' | 'rapot_desc' | 'hadir_desc' | 'selisih_desc';
@@ -50,7 +51,8 @@ type SortKey = 'no' | 'rapot_desc' | 'hadir_desc' | 'selisih_desc';
 export function LedgerDashboardView({
   reports,
   formulaConfig,
-  attendanceStatus,
+  gradingVersion,
+  onChangeGradingVersion,
   kelasFilter,
   onChangeKelasFilter,
   onSelectStudent,
@@ -59,11 +61,11 @@ export function LedgerDashboardView({
   onQuickSyncAttendance,
   onNavigateTab,
 }: LedgerDashboardViewProps) {
+  const isWeighted = gradingVersion === 'weighted';
   const [searchQuery, setSearchQuery] = useState('');
   const [genderFilter, setGenderFilter] = useState<'ALL' | 'L' | 'P'>('ALL');
   const [attendanceTier, setAttendanceTier] = useState<string>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('no');
-  const [tpDisplayMode, setTpDisplayMode] = useState<'uploaded' | 'adjusted'>('adjusted');
   const [syncing, setSyncing] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -109,7 +111,9 @@ export function LedgerDashboardView({
     });
 
     if (sortKey === 'rapot_desc') {
-      return [...list].sort((a, b) => b.nilaiRapot - a.nilaiRapot);
+      return [...list].sort((a, b) =>
+        isWeighted ? b.nilaiRapot - a.nilaiRapot : b.nilaiRapotAsli - a.nilaiRapotAsli
+      );
     }
     if (sortKey === 'hadir_desc') {
       return [...list].sort((a, b) => b.persentaseKehadiran - a.persentaseKehadiran);
@@ -118,47 +122,7 @@ export function LedgerDashboardView({
       return [...list].sort((a, b) => b.selisihKonversi - a.selisihKonversi);
     }
     return list;
-  }, [reports, kelasFilter, genderFilter, attendanceTier, searchQuery, sortKey]);
-
-  const stats = useMemo(() => {
-    if (filteredReports.length === 0) {
-      return {
-        avgRapot: 0,
-        avgAkademik: 0,
-        avgKehadiran: 0,
-        fullCount: 0,
-        izinSakitCount: 0,
-        alpaCount: 0,
-      };
-    }
-    const sumRapot = filteredReports.reduce((acc, r) => acc + r.nilaiRapot, 0);
-    const sumAkademik = filteredReports.reduce((acc, r) => acc + r.nilaiAkademikMurni, 0);
-    const sumHadir = filteredReports.reduce((acc, r) => acc + r.persentaseKehadiran, 0);
-    const fullCount = filteredReports.filter(
-      (r) => r.tierLabel === 'Hadir Penuh (100%)'
-    ).length;
-    const izinSakitCount = filteredReports.filter(
-      (r) => r.tierLabel === 'Pernah Absen (Sakit/Izin)'
-    ).length;
-    const alpaCount = filteredReports.filter((r) => r.tierLabel === 'Ada Alpa').length;
-
-    return {
-      avgRapot: Math.round(sumRapot / filteredReports.length),
-      avgAkademik: Math.round(sumAkademik / filteredReports.length),
-      avgKehadiran: Math.round(sumHadir / filteredReports.length),
-      fullCount,
-      izinSakitCount,
-      alpaCount,
-    };
-  }, [filteredReports]);
-
-  const chartSamples = useMemo(() => {
-    if (filteredReports.length <= 6) return filteredReports;
-    const sortedByAtt = [...filteredReports].sort(
-      (a, b) => b.nilaiRapot - a.nilaiRapot
-    );
-    return [...sortedByAtt.slice(0, 3), ...sortedByAtt.slice(-3)];
-  }, [filteredReports]);
+  }, [reports, kelasFilter, genderFilter, attendanceTier, searchQuery, sortKey, isWeighted]);
 
   async function handleSync() {
     setSyncing(true);
@@ -200,7 +164,7 @@ export function LedgerDashboardView({
       ro.disconnect();
       window.removeEventListener('resize', syncWidth);
     };
-  }, [filteredReports.length, tpDisplayMode]);
+  }, [filteredReports.length, gradingVersion]);
 
   function handleTableScroll() {
     if (syncingScrollRef.current === 'bottom') return;
@@ -293,7 +257,9 @@ export function LedgerDashboardView({
             {formulaConfig.schoolMeta.namaSekolah} · {formulaConfig.schoolMeta.mataPelajaran} · Semester {formulaConfig.schoolMeta.semester} {formulaConfig.schoolMeta.tahunAjaran}
           </p>
           <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mt-1">
-            Dasbor Leger Nilai &amp; Penyesuaian Kehadiran
+            {isWeighted
+              ? 'Leger & Rapot — Versi 1 (Pembobotan Kehadiran)'
+              : 'Leger & Rapot — Versi 2 (Nilai Asli Upload)'}
           </h1>
         </div>
 
@@ -309,7 +275,9 @@ export function LedgerDashboardView({
           </button>
           <button
             type="button"
-            onClick={() => exportToExcel(filteredReports, formulaConfig, kelasFilter)}
+            onClick={() =>
+              exportToExcel(filteredReports, formulaConfig, kelasFilter, gradingVersion)
+            }
             disabled={filteredReports.length === 0}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
           >
@@ -318,7 +286,9 @@ export function LedgerDashboardView({
           </button>
           <button
             type="button"
-            onClick={() => exportToPdf(filteredReports, formulaConfig, kelasFilter)}
+            onClick={() =>
+              exportToPdf(filteredReports, formulaConfig, kelasFilter, gradingVersion)
+            }
             disabled={filteredReports.length === 0}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
           >
@@ -328,176 +298,43 @@ export function LedgerDashboardView({
         </div>
       </div>
 
-      {/* 4-Column KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 bg-white border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">Populasi &amp; Rata Kehadiran</p>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="text-2xl font-bold font-mono-num text-slate-900">
-              {stats.avgKehadiran}%
-            </span>
-            <span className="text-xs font-mono-num text-slate-500">
-              · {filteredReports.length} siswa
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1.5">
-            Basis {formulaConfig.hariEfektif} hari efektif ·{' '}
-            <button
-              type="button"
-              onClick={() => onNavigateTab('attendance')}
-              className="text-teal-700 hover:underline font-medium"
-            >
-              {attendanceStatus.totalRecords} di DB Absensi
-            </button>
+      {/* Pemilih 2 Versi Utama */}
+      <div className="bg-white border border-slate-200 rounded-lg p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-slate-900">
+            Pilih Versi Perhitungan Nilai
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {isWeighted
+              ? 'Versi 1 aktif: Praktek & Formatif disesuaikan dengan skor kehadiran sebelum digabungkan ke Nilai Rapot.'
+              : 'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa ada pembobotan kehadiran.'}
           </p>
         </div>
-
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">Rata-rata Nilai Rapot</p>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="text-2xl font-bold font-mono-num text-slate-900">
-              {stats.avgRapot}
-            </span>
-            <span className="text-xs font-mono-num text-slate-500">
-              vs {stats.avgAkademik} awal
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            Selisih rata-rata:{' '}
-            <span
-              className={
-                stats.avgRapot - stats.avgAkademik >= 0
-                  ? 'text-emerald-700 font-semibold'
-                  : 'text-rose-700 font-semibold'
-              }
-            >
-              {stats.avgRapot - stats.avgAkademik >= 0 ? '+' : ''}
-              {stats.avgRapot - stats.avgAkademik} poin
-            </span>
-          </p>
-        </div>
-
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">Hierarki Kedisiplinan</p>
-          <div className="mt-2 flex items-baseline gap-2.5 flex-wrap">
-            <span className="text-xl font-bold font-mono-num text-emerald-700">
-              {stats.fullCount}
-            </span>
-            <span className="text-xs text-slate-600">Penuh</span>
-            <span className="text-slate-300">·</span>
-            <span className="text-lg font-semibold font-mono-num text-amber-700">
-              {stats.izinSakitCount}
-            </span>
-            <span className="text-xs text-slate-600">Izin/Sakit</span>
-            <span className="text-slate-300">·</span>
-            <span className="text-lg font-semibold font-mono-num text-rose-700">
-              {stats.alpaCount}
-            </span>
-            <span className="text-xs text-slate-600">Alpa</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            Skor Hadir Maks {formulaConfig.maxNilaiKehadiran} · Porsi {formulaConfig.bobotKehadiranKomponen}% Hadir + {formulaConfig.bobotNilaiAsliKomponen}% Asli
-          </p>
-        </div>
-
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">Formula Pembobotan Aktif</p>
-          <p className="mt-2 text-sm font-semibold font-mono-num text-slate-900">
-            {formulaConfig.bobotTP}% Rata2 TP · {formulaConfig.bobotSAS}% SAS
-          </p>
-          <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
-            Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→{formulaConfig.maxNilaiPraktekFormatif}{' '}
-            <button
-              type="button"
-              onClick={() => onNavigateTab('formula')}
-              className="font-sans text-teal-700 hover:underline font-medium"
-            >
-              Ubah
-            </button>
-          </p>
+        <div className="inline-flex flex-wrap items-center rounded-lg border border-slate-300 bg-slate-100 p-1 gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => onChangeGradingVersion('weighted')}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+              isWeighted
+                ? 'bg-teal-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-white hover:text-slate-900'
+            }`}
+          >
+            Versi 1: Pembobotan Kehadiran
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeGradingVersion('raw')}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+              !isWeighted
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-white hover:text-slate-900'
+            }`}
+          >
+            Versi 2: Nilai Asli Upload (Tanpa Kehadiran)
+          </button>
         </div>
       </div>
-
-      {/* Visual Perbandingan Dampak Konversi */}
-      {chartSamples.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">
-                Visualisasi Transparansi Konversi: Nilai Awal vs Nilai Rapot
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Menunjukkan bagaimana Praktek &amp; Formatif dikalikan kehadiran serta jaminan nilai penuh bagi siswa tanpa absen.
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-slate-300 inline-block rounded-xs" />
-                Nilai Akademik Awal
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-teal-700 inline-block rounded-xs" />
-                Nilai Rapot (Setelah Kehadiran)
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-3 pt-1">
-            {chartSamples.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => onSelectStudent(s)}
-                className="text-left group py-1.5 border-b border-slate-100 hover:bg-slate-50/70 rounded px-1.5 -mx-1.5 transition-colors"
-              >
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-medium text-slate-800 truncate max-w-[165px] group-hover:text-teal-800">
-                    {s.nama}
-                  </span>
-                  <span className="font-mono-num text-[11px] text-slate-500 shrink-0">
-                    Hadir {s.persentaseKehadiran}% · A:{s.alpa} ·{' '}
-                    <span
-                      className={
-                        s.selisihKonversi >= 0
-                          ? 'text-emerald-700 font-semibold'
-                          : 'text-rose-700 font-semibold'
-                      }
-                    >
-                      {s.selisihKonversi >= 0 ? `+${s.selisihKonversi}` : s.selisihKonversi}
-                    </span>
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-1.5 bg-slate-100 rounded-xs overflow-hidden">
-                      <div
-                        className="h-full bg-slate-300"
-                        style={{ width: `${Math.min(100, s.nilaiAkademikMurni)}%` }}
-                      />
-                    </div>
-                    <span className="w-8 text-right text-[11px] font-mono-num text-slate-500">
-                      {s.nilaiAkademikMurni}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 bg-slate-100 rounded-xs overflow-hidden">
-                      <div
-                        className={`h-full ${
-                          s.selisihKonversi >= 0 ? 'bg-teal-700' : 'bg-rose-600'
-                        }`}
-                        style={{ width: `${Math.min(100, s.nilaiRapot)}%` }}
-                      />
-                    </div>
-                    <span className="w-8 text-right text-[11px] font-mono-num font-bold text-slate-900">
-                      {s.nilaiRapot}
-                    </span>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Filter Toolbar & Tabel Leger Nilai */}
       <div className="bg-white border border-slate-200 rounded-lg">
@@ -568,43 +405,24 @@ export function LedgerDashboardView({
           </div>
         </div>
 
-        {/* Informasi Aturan Perhitungan Otomatis & Mode Tampilan TP */}
+        {/* Informasi Aturan Perhitungan */}
         <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
           <span>
-            {tpDisplayMode === 'uploaded' ? (
+            {isWeighted ? (
               <>
-                Kolom TP menampilkan <span className="font-semibold text-slate-800">nilai upload asli</span> tanpa diubah. Kosong ({formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong}), &lt;{formulaConfig.batasNilaiBawah} naik maks {formulaConfig.maxNilaiDiBawahBatas}, ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif} sesuai hadir.
+                <span className="font-semibold text-teal-800">Versi 1 (Pembobotan Kehadiran):</span>{' '}
+                Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah} maks {formulaConfig.maxNilaiDiBawahBatas} · 79–91 ({formulaConfig.bobotKehadiranKomponen}% Hadir + {formulaConfig.bobotNilaiAsliKomponen}% Asli) · ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif}.
               </>
             ) : (
               <>
-                Kolom TP menampilkan hasil penyesuaian kehadiran (<span className="font-semibold text-slate-800">Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah} maks {formulaConfig.maxNilaiDiBawahBatas} · 79–91: {formulaConfig.bobotKehadiranKomponen}%+{formulaConfig.bobotNilaiAsliKomponen}% · ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif}</span>).
+                <span className="font-semibold text-slate-900">Versi 2 (Nilai Asli Upload):</span>{' '}
+                Seluruh nilai Praktek, Formatif, Rata2 TP, SAS, Rapot, dan Ketercapaian dihitung murni dari nilai upload tanpa pembobotan kehadiran.
               </>
             )}
           </span>
-          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setTpDisplayMode('uploaded')}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${
-                tpDisplayMode === 'uploaded'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Nilai Upload Asli
-            </button>
-            <button
-              type="button"
-              onClick={() => setTpDisplayMode('adjusted')}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${
-                tpDisplayMode === 'adjusted'
-                  ? 'bg-teal-700 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Hasil Penyesuaian
-            </button>
-          </div>
+          <span className="text-[11px] font-mono-num text-slate-500">
+            Menampilkan {filteredReports.length} siswa
+          </span>
         </div>
 
         {filteredReports.length === 0 ? (
@@ -686,9 +504,9 @@ export function LedgerDashboardView({
                     colSpan={12}
                     className="px-2 py-1.5 text-center font-semibold border-r border-slate-200 bg-slate-100"
                   >
-                    {tpDisplayMode === 'uploaded'
-                      ? 'NILAI PER TP 1-4 (NILAI UPLOAD ASLI, RATA2 BULAT)'
-                      : `NILAI PER TP 1-4 (${formulaConfig.bobotKehadiranKomponen}% KEHADIRAN + ${formulaConfig.bobotNilaiAsliKomponen}% ASLI, RATA2 BULAT)`}
+                    {isWeighted
+                      ? `NILAI PER TP 1-4 (PEMBOBOTAN KEHADIRAN, RATA2 BULAT)`
+                      : 'NILAI PER TP 1-4 (NILAI ASLI UPLOAD, TANPA KEHADIRAN)'}
                   </th>
                   <th
                     rowSpan={3}
@@ -696,13 +514,15 @@ export function LedgerDashboardView({
                   >
                     RATA2 TP
                   </th>
-                  <th
-                    rowSpan={3}
-                    className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap bg-slate-100"
-                    title={`Rata-rata TP hasil ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
-                  >
-                    TP × HADIR
-                  </th>
+                  {isWeighted && (
+                    <th
+                      rowSpan={3}
+                      className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap bg-slate-100"
+                      title={`Rata-rata TP hasil ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
+                    >
+                      TP × HADIR
+                    </th>
+                  )}
                   <th
                     rowSpan={3}
                     className="bg-slate-50 px-2.5 py-2 text-right font-semibold border-r border-slate-200 whitespace-nowrap"
@@ -713,7 +533,7 @@ export function LedgerDashboardView({
                     rowSpan={3}
                     className="px-2.5 py-2 text-right font-semibold border-r border-slate-200 bg-teal-50 text-teal-900 whitespace-nowrap"
                   >
-                    NILAI RAPOT
+                    {isWeighted ? 'NILAI RAPOT' : 'NILAI RAPOT (ASLI)'}
                   </th>
                   <th
                     colSpan={4}
@@ -818,7 +638,7 @@ export function LedgerDashboardView({
                       fRaw: r.tp1Formatif,
                       pHadir: r.tp1PraktekHadir,
                       fHadir: r.tp1FormatifHadir,
-                      rawAvg: r.tp1Raw,
+                      pureAvg: r.tp1Pure,
                       adjAvg: r.tp1,
                       altBg: '',
                     },
@@ -830,7 +650,7 @@ export function LedgerDashboardView({
                       fRaw: r.tp2Formatif,
                       pHadir: r.tp2PraktekHadir,
                       fHadir: r.tp2FormatifHadir,
-                      rawAvg: r.tp2Raw,
+                      pureAvg: r.tp2Pure,
                       adjAvg: r.tp2,
                       altBg: 'bg-slate-50/60',
                     },
@@ -842,7 +662,7 @@ export function LedgerDashboardView({
                       fRaw: r.tp3Formatif,
                       pHadir: r.tp3PraktekHadir,
                       fHadir: r.tp3FormatifHadir,
-                      rawAvg: r.tp3Raw,
+                      pureAvg: r.tp3Pure,
                       adjAvg: r.tp3,
                       altBg: '',
                     },
@@ -854,11 +674,13 @@ export function LedgerDashboardView({
                       fRaw: r.tp4Formatif,
                       pHadir: r.tp4PraktekHadir,
                       fHadir: r.tp4FormatifHadir,
-                      rawAvg: r.tp4Raw,
+                      pureAvg: r.tp4Pure,
                       adjAvg: r.tp4,
                       altBg: 'bg-slate-50/60',
                     },
                   ];
+
+                  const activeKet = isWeighted ? r.ketercapaianTp : r.ketercapaianTpAsli;
 
                   return (
                     <tr
@@ -898,14 +720,16 @@ export function LedgerDashboardView({
                         </span>{' '}
                         <span
                           className={`text-[10px] ${
-                            r.tierLabel === 'Hadir Penuh (100%)'
+                            !isWeighted
+                              ? 'text-slate-400'
+                              : r.tierLabel === 'Hadir Penuh (100%)'
                               ? 'text-emerald-700 font-medium'
                               : r.tierLabel === 'Ada Alpa'
                               ? 'text-rose-700 font-medium'
                               : 'text-amber-700 font-medium'
                           }`}
                         >
-                          (Skor {r.nilaiKehadiran})
+                          {isWeighted ? `(Skor ${r.nilaiKehadiran})` : `(${r.persentaseKehadiran}%)`}
                         </span>
                       </td>
 
@@ -919,31 +743,23 @@ export function LedgerDashboardView({
                           formulaConfig
                         );
                         const liveAvg = isEditing
-                          ? tpDisplayMode === 'adjusted'
+                          ? isWeighted
                             ? calcTpAvgWithAttendance(
                                 editScores[tp.pKey],
                                 editScores[tp.fKey],
                                 nilaiKehadiranRaw,
                                 formulaConfig
                               ).rataTp
-                            : Math.round(
-                                ((editScores[tp.pKey] <= 0
-                                  ? formulaConfig.nilaiMinimalKosongNol ?? 40
-                                  : editScores[tp.pKey]) +
-                                  (editScores[tp.fKey] <= 0
-                                    ? formulaConfig.nilaiMinimalKosongNol ?? 40
-                                    : editScores[tp.fKey])) /
-                                  2
-                              )
-                          : tpDisplayMode === 'uploaded'
-                          ? tp.rawAvg
-                          : tp.adjAvg;
+                            : Math.round((editScores[tp.pKey] + editScores[tp.fKey]) / 2)
+                          : isWeighted
+                          ? tp.adjAvg
+                          : tp.pureAvg;
 
                         return (
                           <Fragment key={`${r.id}-tp-${tp.num}`}>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload asli: ${tp.pRaw <= 0 ? 'Kosong (0)' : tp.pRaw} · Hasil penyesuaian kehadiran: ${tp.pHadir}`}
+                              title={`Upload asli: ${tp.pRaw} · Pembobotan kehadiran: ${tp.pHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -959,7 +775,7 @@ export function LedgerDashboardView({
                                   }
                                   className="w-11 px-1 py-0.5 text-right border border-teal-600 rounded"
                                 />
-                              ) : tpDisplayMode === 'uploaded' ? (
+                              ) : !isWeighted ? (
                                 tp.pRaw <= 0 ? (
                                   <span className="text-slate-400">0</span>
                                 ) : (
@@ -977,7 +793,7 @@ export function LedgerDashboardView({
                             </td>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload asli: ${tp.fRaw <= 0 ? 'Kosong (0)' : tp.fRaw} · Hasil penyesuaian kehadiran: ${tp.fHadir}`}
+                              title={`Upload asli: ${tp.fRaw} · Pembobotan kehadiran: ${tp.fHadir}`}
                             >
                               {isEditing ? (
                                 <input
@@ -993,7 +809,7 @@ export function LedgerDashboardView({
                                   }
                                   className="w-11 px-1 py-0.5 text-right border border-teal-600 rounded"
                                 />
-                              ) : tpDisplayMode === 'uploaded' ? (
+                              ) : !isWeighted ? (
                                 tp.fRaw <= 0 ? (
                                   <span className="text-slate-400">0</span>
                                 ) : (
@@ -1018,18 +834,20 @@ export function LedgerDashboardView({
                         );
                       })}
 
-                      {/* RATA2 TP (Asli Upload) */}
+                      {/* RATA2 TP */}
                       <td className="px-2.5 py-2 text-right font-mono-num font-semibold text-slate-800 border-r border-slate-100">
-                        {r.rataRataTpRaw}
+                        {isWeighted ? r.rataRataTpRaw : r.rataRataTpPure}
                       </td>
 
-                      {/* TP × HADIR */}
-                      <td
-                        className="px-2.5 py-2 text-right font-mono-num font-medium text-slate-700 bg-slate-50/70 border-r border-slate-100"
-                        title={`Rata-rata TP setelah ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran (${r.nilaiKehadiran}) + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
-                      >
-                        {r.rataRataTp}
-                      </td>
+                      {/* TP × HADIR (Hanya pada Versi 1 Pembobotan Kehadiran) */}
+                      {isWeighted && (
+                        <td
+                          className="px-2.5 py-2 text-right font-mono-num font-medium text-slate-700 bg-slate-50/70 border-r border-slate-100"
+                          title={`Rata-rata TP setelah ${formulaConfig.bobotKehadiranKomponen}% Skor Kehadiran (${r.nilaiKehadiran}) + ${formulaConfig.bobotNilaiAsliKomponen}% Nilai Asli`}
+                        >
+                          {r.rataRataTp}
+                        </td>
+                      )}
 
                       {/* NILAI SAS */}
                       <td className="px-2.5 py-2 text-right font-mono-num border-r border-slate-100">
@@ -1048,29 +866,36 @@ export function LedgerDashboardView({
                             className="w-12 px-1 py-0.5 text-right border border-teal-600 rounded"
                           />
                         ) : (
-                          <span className="text-slate-800">{r.nilaiSas}</span>
+                          <span className="text-slate-800">
+                            {isWeighted ? r.nilaiSas : r.nilaiSasAsli}
+                          </span>
                         )}
                       </td>
 
                       {/* NILAI RAPOT */}
                       <td className="px-2.5 py-2 text-right font-mono-num bg-teal-50/40 border-r border-slate-200 whitespace-nowrap">
                         <span className="text-xs font-bold text-slate-900">
-                          {r.nilaiRapot}
-                        </span>{' '}
-                        <span
-                          className={`text-[10px] font-medium ${
-                            r.selisihKonversi >= 0
-                              ? 'text-emerald-700'
-                              : 'text-rose-700'
-                          }`}
-                          title={`Dibanding nilai akademik awal (${r.nilaiAkademikMurni})`}
-                        >
-                          ({r.selisihKonversi >= 0 ? `+${r.selisihKonversi}` : r.selisihKonversi})
+                          {isWeighted ? r.nilaiRapot : r.nilaiRapotAsli}
                         </span>
+                        {isWeighted && (
+                          <>
+                            {' '}
+                            <span
+                              className={`text-[10px] font-medium ${
+                                r.selisihKonversi >= 0
+                                  ? 'text-emerald-700'
+                                  : 'text-rose-700'
+                              }`}
+                              title={`Dibanding nilai rapot asli (${r.nilaiRapotAsli})`}
+                            >
+                              ({r.selisihKonversi >= 0 ? `+${r.selisihKonversi}` : r.selisihKonversi})
+                            </span>
+                          </>
+                        )}
                       </td>
 
                       {/* TINGKAT KETERCAPAIAN TP (TP 1, TP 2, TP 3, TP 4 -> 1 R & 1 T saja) */}
-                      {r.ketercapaianTp.statuses.map((st, tpIdx) => (
+                      {activeKet.statuses.map((st, tpIdx) => (
                         <td
                           key={`ket-${tpIdx}`}
                           className={`px-2 py-2 text-center font-mono-num font-bold border-r border-slate-100 ${
@@ -1080,7 +905,7 @@ export function LedgerDashboardView({
                               ? 'bg-rose-50/70 text-rose-700'
                               : 'text-slate-300 font-normal'
                           }`}
-                          title={`TP ${tpIdx + 1}: (Rata2 TP + SAS) / 2 = ${r.ketercapaianTp.scores[tpIdx]}${
+                          title={`TP ${tpIdx + 1}: (Rata2 TP + SAS) / 2 = ${activeKet.scores[tpIdx]}${
                             st === 'T' ? ' · Tertinggi (T)' : st === 'R' ? ' · Terendah (R)' : ''
                           }`}
                         >

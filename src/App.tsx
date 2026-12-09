@@ -1,29 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Database,
+  Download,
   FileSpreadsheet,
+  FolderOpen,
+  History,
   LayoutDashboard,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
   SlidersHorizontal,
+  Table2,
   Upload,
   X,
 } from 'lucide-react';
 import type { AttendanceMasterRecord } from '../server/seedData';
 import { AttendanceDbView } from './components/AttendanceDbView';
+import { DashboardOverviewView } from './components/DashboardOverviewView';
 import { FormulaConfigView } from './components/FormulaConfigView';
 import { GradeUploadView } from './components/GradeUploadView';
 import {
   LedgerDashboardView,
   type StudentGradePatch,
 } from './components/LedgerDashboardView';
+import { LocalHistoryView } from './components/LocalHistoryView';
 import { StudentSummaryDrawer } from './components/StudentSummaryDrawer';
 import type {
   AttendanceDbStatus,
   ComputedStudentReport,
   FormulaConfig,
+  GradingVersion,
+  LocalHistorySnapshot,
   StudentRecord,
   UploadMatchDiagnostic,
 } from './types/grading';
@@ -32,7 +40,7 @@ import type { ParsedGradeRow } from './utils/fileParsers';
 import { computeStudentReport, DEFAULT_FORMULA_CONFIG } from './utils/formulaEngine';
 import { exportToExcel } from './utils/reportExporters';
 
-type WorkspaceTab = 'ledger' | 'upload' | 'formula' | 'attendance';
+type WorkspaceTab = 'dashboard' | 'ledger' | 'upload' | 'formula' | 'attendance' | 'history';
 
 interface ServerStatePayload {
   students: StudentRecord[];
@@ -42,14 +50,16 @@ interface ServerStatePayload {
 }
 
 const TAB_LABELS: Record<WorkspaceTab, string> = {
-  ledger: 'Dasbor Leger & Rapot',
+  dashboard: 'Dashboard',
+  ledger: 'Leger & Rapot',
   upload: 'Upload & Konversi Nilai',
   formula: 'Formula Pembobotan',
   attendance: 'Database Absensi',
+  history: 'Riwayat Penyimpanan',
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('ledger');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -69,14 +79,39 @@ export default function App() {
   });
 
   const [kelasFilter, setKelasFilter] = useState<string>('ALL');
+  const [gradingVersion, setGradingVersion] = useState<GradingVersion>(() =>
+    localFallbackApi.getSavedGradingVersion()
+  );
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [localNotice, setLocalNotice] = useState<string>('');
+  const [historyList, setHistoryList] = useState<LocalHistorySnapshot[]>(() =>
+    localFallbackApi.getHistoryList()
+  );
+  const [restoringHistoryId, setRestoringHistoryId] = useState<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
 
-  const applyServerState = useCallback((data: ServerStatePayload) => {
-    setStudents(data.students);
-    setAttendanceRecords(data.attendanceRecords);
-    setFormulaConfig(data.formulaConfig);
-    setAttendanceStatus(data.attendanceDbStatus);
+  const handleChangeGradingVersion = useCallback((next: GradingVersion) => {
+    setGradingVersion(next);
+    localFallbackApi.saveGradingVersion(next);
   }, []);
+
+  const applyServerState = useCallback(
+    (data: ServerStatePayload, options?: { skipLocalMirror?: boolean }) => {
+      setStudents(data.students);
+      setAttendanceRecords(data.attendanceRecords);
+      setFormulaConfig(data.formulaConfig);
+      setAttendanceStatus(data.attendanceDbStatus);
+      if (!options?.skipLocalMirror) {
+        localFallbackApi.syncFromServerState({
+          students: data.students,
+          attendanceRecords: data.attendanceRecords,
+          formulaConfig: data.formulaConfig,
+          lastSyncedAt: data.attendanceDbStatus?.lastSyncedAt,
+        });
+      }
+    },
+    []
+  );
 
   const fetchState = useCallback(async () => {
     setLoading(true);
@@ -89,10 +124,34 @@ export default function App() {
       }
       const data = (await res.json()) as ServerStatePayload;
       useLocalFallbackRef.current = false;
-      applyServerState(data);
+
+      // Jika server kosong (mis. setelah restart container) tetapi browser punya data lokal, pulihkan otomatis
+      if (
+        data.students.length === 0 &&
+        data.attendanceRecords.length === 0 &&
+        localFallbackApi.hasRestorableData()
+      ) {
+        const localSnapshot = localFallbackApi.getState();
+        applyServerState(localSnapshot, { skipLocalMirror: true });
+        try {
+          const restoreRes = await fetch('/api/state/restore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(localFallbackApi.getRawRestorePayload()),
+          });
+          if (restoreRes.ok) {
+            const restored = (await restoreRes.json()) as ServerStatePayload;
+            applyServerState(restored);
+          }
+        } catch {
+          // Tetap gunakan snapshot lokal
+        }
+      } else {
+        applyServerState(data);
+      }
     } catch {
       useLocalFallbackRef.current = true;
-      applyServerState(localFallbackApi.getState());
+      applyServerState(localFallbackApi.getState(), { skipLocalMirror: true });
     } finally {
       setLoading(false);
     }
@@ -293,16 +352,173 @@ export default function App() {
   }
 
   async function handleResetDemo() {
-    if (useLocalFallbackRef.current) {
-      applyServerState(localFallbackApi.resetDemo());
-      setKelasFilter('ALL');
-      return;
+    const archived = localFallbackApi.saveToHistory({
+      label: `Arsip Otomatis (${students.length} siswa)`,
+      reason: 'clear',
+      gradingVersion,
+      students,
+      attendanceRecords,
+      formulaConfig,
+    });
+    if (archived) {
+      setHistoryList(localFallbackApi.getHistoryList());
     }
-    const res = await fetch('/api/reset-demo', { method: 'POST' });
-    if (res.ok) {
-      const data = (await res.json()) as ServerStatePayload;
-      applyServerState(data);
+
+    localFallbackApi.resetDemo();
+    setSelectedStudentId(null);
+    if (useLocalFallbackRef.current) {
+      applyServerState(localFallbackApi.getState(), { skipLocalMirror: true });
       setKelasFilter('ALL');
+    } else {
+      const res = await fetch('/api/reset-demo', { method: 'POST' });
+      if (res.ok) {
+        const data = (await res.json()) as ServerStatePayload;
+        applyServerState(data, { skipLocalMirror: true });
+        setKelasFilter('ALL');
+      }
+    }
+
+    if (archived) {
+      setLocalNotice('Data aktif dikosongkan & salinan otomatis masuk ke Riwayat Penyimpanan.');
+      window.setTimeout(() => setLocalNotice(''), 5000);
+    }
+  }
+
+  function handleSaveManualHistory() {
+    const saved = localFallbackApi.saveToHistory({
+      label: `Simpan Manual (${students.length} siswa)`,
+      reason: 'manual',
+      gradingVersion,
+      students,
+      attendanceRecords,
+      formulaConfig,
+    });
+    if (saved) {
+      setHistoryList(localFallbackApi.getHistoryList());
+      setLocalNotice('Data aktif berhasil ditambahkan ke Riwayat Penyimpanan.');
+      window.setTimeout(() => setLocalNotice(''), 4000);
+    }
+  }
+
+  async function handleRestoreHistory(snapshot: LocalHistorySnapshot) {
+    setErrorMsg('');
+    setRestoringHistoryId(snapshot.id);
+    try {
+      if (students.length > 0 || attendanceRecords.length > 0) {
+        localFallbackApi.saveToHistory({
+          label: `Cadangan Sebelum Pulihkan (${students.length} siswa)`,
+          reason: 'before_restore',
+          gradingVersion,
+          students,
+          attendanceRecords,
+          formulaConfig,
+        });
+      }
+
+      const restored = localFallbackApi.restoreHistorySnapshot(snapshot);
+      setGradingVersion(restored.gradingVersion);
+
+      if (useLocalFallbackRef.current) {
+        applyServerState(restored.state, { skipLocalMirror: true });
+      } else {
+        const res = await fetch('/api/state/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(restored.restoreRequestBody),
+        });
+        if (res.ok) {
+          const serverPayload = (await res.json()) as ServerStatePayload;
+          applyServerState(serverPayload);
+        } else {
+          applyServerState(restored.state, { skipLocalMirror: true });
+        }
+      }
+
+      setHistoryList(localFallbackApi.getHistoryList());
+      setKelasFilter('ALL');
+      setSelectedStudentId(null);
+      setActiveTab('ledger');
+      setLocalNotice(`Data dari riwayat "${snapshot.label}" berhasil dipulihkan.`);
+      window.setTimeout(() => setLocalNotice(''), 4000);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memulihkan data dari riwayat.'
+      );
+    } finally {
+      setRestoringHistoryId(null);
+    }
+  }
+
+  function handleDeleteHistoryItem(id: string) {
+    setHistoryList(localFallbackApi.deleteHistoryItem(id));
+  }
+
+  function handleClearAllHistory() {
+    setHistoryList(localFallbackApi.clearAllHistory());
+    setLocalNotice('Semua riwayat penyimpanan telah dihapus permanen.');
+    window.setTimeout(() => setLocalNotice(''), 4000);
+  }
+
+  function handleDownloadLocalBackup() {
+    localFallbackApi.syncFromServerState({
+      students,
+      attendanceRecords,
+      formulaConfig,
+      lastSyncedAt: attendanceStatus.lastSyncedAt,
+    });
+    const payload = localFallbackApi.buildBackupPayload(gradingVersion);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `Backup_SiNilai_Hadir_${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setLocalNotice('Backup file (.json) berhasil disimpan ke perangkat.');
+    window.setTimeout(() => setLocalNotice(''), 4000);
+  }
+
+  async function handleLoadLocalBackup(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg('');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const restored = localFallbackApi.restoreFromBackupPayload(parsed);
+      if (restored.gradingVersion) {
+        setGradingVersion(restored.gradingVersion);
+      }
+      if (useLocalFallbackRef.current) {
+        applyServerState(restored.state, { skipLocalMirror: true });
+      } else {
+        const res = await fetch('/api/state/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(restored.restoreRequestBody),
+        });
+        if (res.ok) {
+          const serverPayload = (await res.json()) as ServerStatePayload;
+          applyServerState(serverPayload);
+        } else {
+          applyServerState(restored.state, { skipLocalMirror: true });
+        }
+      }
+      setKelasFilter('ALL');
+      setLocalNotice('Data berhasil dimuat dari file backup lokal.');
+      window.setTimeout(() => setLocalNotice(''), 4000);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Gagal membaca file backup JSON. Pastikan file berasal dari SiNilai Hadir.'
+      );
     }
   }
 
@@ -310,11 +526,19 @@ export default function App() {
     id: WorkspaceTab;
     label: string;
     icon: typeof LayoutDashboard;
+    badge?: number;
   }> = [
-    { id: 'ledger', label: 'Dasbor Leger & Rapot', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'ledger', label: 'Leger & Rapot', icon: Table2 },
     { id: 'upload', label: 'Upload & Konversi Nilai', icon: Upload },
     { id: 'formula', label: 'Formula Pembobotan', icon: SlidersHorizontal },
     { id: 'attendance', label: 'Database Absensi', icon: Database },
+    {
+      id: 'history',
+      label: 'Riwayat Penyimpanan',
+      icon: History,
+      badge: historyList.length > 0 ? historyList.length : undefined,
+    },
   ];
 
   const filteredForExport = useMemo(() => {
@@ -375,13 +599,18 @@ export default function App() {
                 }`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-teal-700' : 'text-slate-500'}`} />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate flex-1 text-left">{item.label}</span>
+                {item.badge !== undefined && (
+                  <span className="ml-auto text-[11px] font-mono-num px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                    {item.badge}
+                  </span>
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 space-y-3">
+        <div className="p-4 border-t border-slate-200 space-y-2.5">
           <div className="text-xs text-slate-500 space-y-1">
             <p className="font-medium text-slate-700 truncate">
               {formulaConfig.schoolMeta.namaSekolah}
@@ -389,7 +618,46 @@ export default function App() {
             <p className="font-mono-num">
               {students.length} siswa · {attendanceStatus.totalRecords} absensi
             </p>
+            <p className="text-[11px] text-teal-700">
+              Tersimpan otomatis di penyimpanan lokal browser
+            </p>
           </div>
+
+          <input
+            ref={backupInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleLoadLocalBackup}
+            className="hidden"
+          />
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={handleDownloadLocalBackup}
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors"
+              title="Simpan cadangan semua data ke file komputer/HP (.json)"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span>Simpan Lokal</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => backupInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              title="Muat kembali data dari file backup lokal (.json)"
+            >
+              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+              <span>Muat Backup</span>
+            </button>
+          </div>
+
+          {localNotice && (
+            <p className="text-[11px] text-emerald-700 font-medium leading-snug">
+              {localNotice}
+            </p>
+          )}
+
           <button
             type="button"
             onClick={handleResetDemo}
@@ -450,7 +718,12 @@ export default function App() {
             <button
               type="button"
               onClick={() =>
-                exportToExcel(filteredForExport, formulaConfig, kelasFilter)
+                exportToExcel(
+                  filteredForExport,
+                  formulaConfig,
+                  kelasFilter,
+                  gradingVersion
+                )
               }
               disabled={filteredForExport.length === 0}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
@@ -482,11 +755,29 @@ export default function App() {
             </div>
           ) : (
             <>
+              {activeTab === 'dashboard' && (
+                <DashboardOverviewView
+                  reports={computedReports}
+                  formulaConfig={formulaConfig}
+                  attendanceStatus={attendanceStatus}
+                  gradingVersion={gradingVersion}
+                  onChangeGradingVersion={handleChangeGradingVersion}
+                  kelasFilter={kelasFilter}
+                  onChangeKelasFilter={setKelasFilter}
+                  onSelectStudent={(s) => setSelectedStudentId(s.id)}
+                  onQuickSyncAttendance={async () => {
+                    await handleSyncInternal();
+                  }}
+                  onNavigateTab={(tab) => setActiveTab(tab)}
+                />
+              )}
+
               {activeTab === 'ledger' && (
                 <LedgerDashboardView
                   reports={computedReports}
                   formulaConfig={formulaConfig}
-                  attendanceStatus={attendanceStatus}
+                  gradingVersion={gradingVersion}
+                  onChangeGradingVersion={handleChangeGradingVersion}
                   kelasFilter={kelasFilter}
                   onChangeKelasFilter={setKelasFilter}
                   onSelectStudent={(s) => setSelectedStudentId(s.id)}
@@ -527,6 +818,20 @@ export default function App() {
                   onUpdateAttendanceRow={handleUpdateAttendanceRow}
                 />
               )}
+
+              {activeTab === 'history' && (
+                <LocalHistoryView
+                  historyList={historyList}
+                  hasActiveData={students.length > 0 || attendanceRecords.length > 0}
+                  activeStudentCount={students.length}
+                  activeAttendanceCount={attendanceRecords.length}
+                  restoringId={restoringHistoryId}
+                  onSaveManual={handleSaveManualHistory}
+                  onRestoreSnapshot={handleRestoreHistory}
+                  onDeleteItem={handleDeleteHistoryItem}
+                  onClearAllHistory={handleClearAllHistory}
+                />
+              )}
             </>
           )}
         </main>
@@ -536,6 +841,7 @@ export default function App() {
       <StudentSummaryDrawer
         student={selectedStudent}
         config={formulaConfig}
+        gradingVersion={gradingVersion}
         onClose={() => setSelectedStudentId(null)}
       />
     </div>
