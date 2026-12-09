@@ -582,11 +582,15 @@ export function StudentSummaryDrawer({
                         <td className="px-4 py-2.5 font-sans text-amber-800">
                           {config.modePembatasanRapotMaks === 'cap_rapot_only'
                             ? `Penyesuaian Formatif (Maks ${config.maxNilaiRapot})`
+                            : config.modePembatasanRapotMaks === 'even_all_tp'
+                            ? `Penyesuaian Semua TP 1 Kelas (Maks ${config.maxNilaiRapot})`
                             : `Penyesuaian Formatif 1 Kelas (Maks ${config.maxNilaiRapot})`}
                         </td>
                         <td className="px-4 py-2.5 text-slate-500 font-sans">
                           {config.modePembatasanRapotMaks === 'even_formatif'
-                            ? 'Dikurangi merata di semua TP'
+                            ? 'Dikurangi merata di semua Formatif TP'
+                            : config.modePembatasanRapotMaks === 'even_all_tp'
+                            ? 'Praktek & Formatif dikurangi merata di semua TP'
                             : config.modePembatasanRapotMaks === 'cap_rapot_only'
                             ? 'Formatif tertinggi dikurangi agar rumus cocok'
                             : 'Dikurangi dari Formatif tertinggi'}

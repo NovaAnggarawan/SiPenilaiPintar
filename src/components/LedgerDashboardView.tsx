@@ -497,6 +497,8 @@ export function LedgerDashboardView({
                 0/Kosong → {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · TP terisi = Asli × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP × 60%) + (Nilai SAS asli × 40%), Batas Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot}{' '}
                 {formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
                   ? '(hanya Formatif siswa melebihi batas yang diturunkan agar proses & hasil cocok).'
+                  : formulaConfig.modePembatasanRapotMaks === 'even_all_tp'
+                  ? '(jika ada siswa melebihi, semua TP Praktek & Formatif 1 kelas diturunkan merata).'
                   : '(jika ada siswa melebihi, Formatif 1 kelas diturunkan adil).'}
               </>
             ) : (
@@ -987,7 +989,23 @@ export function LedgerDashboardView({
                           <Fragment key={`${r.id}-tp-${tp.num}`}>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload asli: ${tp.pRaw} · V1: ${tp.pHadir} · V3: ${tp.pAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.pRawW} · V5 (80/20): ${tp.pV5}`}
+                              title={`Upload asli: ${tp.pRaw} · V1: ${tp.pHadir} · V3: ${tp.pAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.pRawW} · V5 (80/20): ${tp.pV5}${
+                                (() => {
+                                  if (formulaConfig.modePembatasanRapotMaks !== 'even_all_tp') return '';
+                                  const activeDrop = isWeighted
+                                    ? r.formatifCapDropV1
+                                    : isAutoRank
+                                    ? r.formatifCapDropV3
+                                    : isRawWeighted
+                                    ? r.formatifCapDropV4
+                                    : isTp80Absen20
+                                    ? r.formatifCapDropV5
+                                    : 0;
+                                  return activeDrop > 0
+                                    ? ` · Penyesuaian batas maks 1 kelas: -${activeDrop} total poin Praktek & Formatif`
+                                    : '';
+                                })()
+                              }`}
                             >
                               {isEditing ? (
                                 <input
@@ -1041,6 +1059,8 @@ export function LedgerDashboardView({
                                   return activeDrop > 0
                                     ? formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
                                       ? ` · Penyesuaian batas maks: -${activeDrop} total poin Formatif`
+                                      : formulaConfig.modePembatasanRapotMaks === 'even_all_tp'
+                                      ? ` · Penyesuaian batas maks 1 kelas: -${activeDrop} total poin Praktek & Formatif`
                                       : ` · Penyesuaian batas maks 1 kelas: -${activeDrop} total poin Formatif`
                                     : '';
                                 })()

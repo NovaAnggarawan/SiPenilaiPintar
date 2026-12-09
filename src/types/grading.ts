@@ -4,7 +4,7 @@ export type TpStatus = 'T' | 'R' | '';
 
 export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank' | 'raw_weighted' | 'tp80_absen20';
 
-export type MaxRapotCapMode = 'highest_formatif' | 'even_formatif' | 'cap_rapot_only';
+export type MaxRapotCapMode = 'highest_formatif' | 'even_formatif' | 'even_all_tp' | 'cap_rapot_only';
 
 export interface StudentRecord {
   id: string;
@@ -66,7 +66,7 @@ export interface FormulaConfig {
   maxNilaiPraktekFormatif: number; // nilai >= angka ini diturunkan maks sesuai kehadiran (default 92)
   minNilaiRapot: number; // batas minimal nilai rapot akhir (default 40)
   maxNilaiRapot: number; // batas maksimal nilai rapot akhir (default 100)
-  modePembatasanRapotMaks: MaxRapotCapMode; // jika rapot > maxNilaiRapot: kurangi formatif tertinggi atau merata di semua TP
+  modePembatasanRapotMaks: MaxRapotCapMode; // jika rapot > maxNilaiRapot: kurangi formatif tertinggi, merata formatif, merata semua TP, atau rapot tertinggi saja
   maxNilaiKehadiran: number; // nilai maksimal kehadiran (default 90)
   bobotKehadiranKomponen: number; // % porsi nilai kehadiran ke Praktek & Formatif (default 30)
   bobotNilaiAsliKomponen: number; // % porsi nilai asli ke Praktek & Formatif (default 70)
@@ -203,6 +203,9 @@ export interface ComputedStudentReport extends StudentRecord {
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
   kategoriKehadiran: 'Sangat Rajin' | 'Baik' | 'Perlu Perhatian';
   ketercapaianTp: TpAchievementResult;
+  praktekPreCapV1: [number, number, number, number];
+  praktekPreCapV4: [number, number, number, number];
+  praktekPreCapV5: [number, number, number, number];
   formatifPreCapV1: [number, number, number, number];
   formatifPreCapV4: [number, number, number, number];
   formatifPreCapV5: [number, number, number, number];

@@ -257,6 +257,8 @@ export function FormulaConfigView({
             3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (
             {normalizedDraft.modePembatasanRapotMaks === 'cap_rapot_only'
               ? `jika > ${normalizedDraft.maxNilaiRapot}, hanya siswa yang melebihi yang diturunkan Formatifnya agar rumus & nilai rapot tepat ${normalizedDraft.maxNilaiRapot} tanpa menurunkan siswa lain`
+              : normalizedDraft.modePembatasanRapotMaks === 'even_all_tp'
+              ? `jika > ${normalizedDraft.maxNilaiRapot}, semua TP (Praktek & Formatif) diturunkan merata untuk seluruh siswa 1 kelas agar adil`
               : `jika > ${normalizedDraft.maxNilaiRapot}, Formatif diturunkan ${
                   normalizedDraft.modePembatasanRapotMaks === 'even_formatif'
                     ? 'merata di semua TP'
@@ -668,6 +670,8 @@ export function FormulaConfigView({
                     const nextMode: MaxRapotCapMode =
                       val === 'even_formatif'
                         ? 'even_formatif'
+                        : val === 'even_all_tp'
+                        ? 'even_all_tp'
                         : val === 'cap_rapot_only'
                         ? 'cap_rapot_only'
                         : 'highest_formatif';
@@ -680,6 +684,7 @@ export function FormulaConfigView({
                 >
                   <option value="highest_formatif">Kurangi Formatif Tertinggi</option>
                   <option value="even_formatif">Kurangi Formatif Merata Semua TP</option>
+                  <option value="even_all_tp">Kurangi Semua TP (Praktek &amp; Formatif) Merata</option>
                   <option value="cap_rapot_only">Maksimalkan Nilai Rapot Tertinggi Saja</option>
                 </select>
               </div>
