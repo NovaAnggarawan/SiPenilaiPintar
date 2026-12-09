@@ -1696,9 +1696,14 @@ export function computeAllStudentReports(
   }
 
   // 3) Penyesuaian Adil 1 Kelas:
-  // Jika mode bukan 'cap_rapot_only' dan ada siswa di suatu kelas yang nilai Formatifnya diturunkan
+  // Jika mode 'highest_formatif' atau 'even_formatif' dan ada siswa di suatu kelas yang nilai Formatifnya diturunkan
   // karena nilai rapot melebihi maxNilaiRapot, maka seluruh siswa di kelas tersebut juga diturunkan Formatifnya.
-  if (safeGlobal.modePembatasanRapotMaks !== 'cap_rapot_only') {
+  // Untuk mode 'cap_rapot_only' dan 'even_all_tp', penurunan hanya diterapkan pada siswa yang nilainya melebihi batas
+  // agar nilai siswa lain yang terpengaruh absensi tidak ikut turun menjadi terlalu kecil.
+  if (
+    safeGlobal.modePembatasanRapotMaks !== 'cap_rapot_only' &&
+    safeGlobal.modePembatasanRapotMaks !== 'even_all_tp'
+  ) {
     const reportsByClass = new Map<string, ComputedStudentReport[]>();
     for (const r of baseReports) {
       const classKey = (r.kelas || '').trim().toLowerCase();

@@ -258,7 +258,7 @@ export function FormulaConfigView({
             {normalizedDraft.modePembatasanRapotMaks === 'cap_rapot_only'
               ? `jika > ${normalizedDraft.maxNilaiRapot}, hanya siswa yang melebihi yang diturunkan Formatifnya agar rumus & nilai rapot tepat ${normalizedDraft.maxNilaiRapot} tanpa menurunkan siswa lain`
               : normalizedDraft.modePembatasanRapotMaks === 'even_all_tp'
-              ? `jika > ${normalizedDraft.maxNilaiRapot}, semua TP (Praktek & Formatif) diturunkan merata untuk seluruh siswa 1 kelas agar adil`
+              ? `jika > ${normalizedDraft.maxNilaiRapot}, hanya siswa yang melebihi yang diturunkan semua TP (Praktek & Formatif) secara merata tanpa memotong siswa lain akibat absensi`
               : `jika > ${normalizedDraft.maxNilaiRapot}, Formatif diturunkan ${
                   normalizedDraft.modePembatasanRapotMaks === 'even_formatif'
                     ? 'merata di semua TP'
