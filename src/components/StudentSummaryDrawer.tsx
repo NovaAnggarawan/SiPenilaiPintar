@@ -475,7 +475,7 @@ export function StudentSummaryDrawer({
                         Pembobotan TP (Versi 5)
                       </td>
                       <td className="px-4 py-2.5 text-slate-500 font-sans">
-                        (Praktek/Formatif Asli × 80%) + (Nilai Absen × 20%)
+                        (Praktek/Formatif Asli × 80%) + (Nilai Absen × 20%), jika 0/kosong → {classConfig.nilaiMinimalKosongNol}–{classConfig.nilaiMaksimalKosong}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium text-sky-700">
                         {student.rataRataTpV5}
@@ -630,7 +630,7 @@ export function StudentSummaryDrawer({
                     </td>
                     <td className="px-4 py-3 text-slate-600 font-sans">
                       {isTp80Absen20
-                        ? `Rata2 TP × 60% + SAS × 40% (Maks ${config.maxNilaiRapot}, bulat)`
+                        ? `Rata2 TP × 60% + SAS × 40% (Min ${config.minNilaiRapot}–Maks ${config.maxNilaiRapot}, bulat)`
                         : `Batas Rapot ${config.minNilaiRapot}–${config.maxNilaiRapot} (bulat tanpa desimal)`}
                     </td>
                     <td className="px-4 py-3 text-right text-base font-bold text-teal-800">

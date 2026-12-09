@@ -17,6 +17,7 @@ import type {
 import {
   calcAttendanceScoreRaw,
   calcTpAvgWithAttendance,
+  calcTpComponentV5,
   resolveEffectiveFormulaForClass,
 } from '../utils/formulaEngine';
 import { exportToExcel, exportToPdf } from '../utils/reportExporters';
@@ -493,7 +494,7 @@ export function LedgerDashboardView({
             ) : isTp80Absen20 ? (
               <>
                 <span className="font-semibold text-sky-800">Versi 5 (80% Asli TP + 20% Nilai Absen):</span>{' '}
-                Setiap nilai asli TP (Praktek &amp; Formatif) × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS asli × 40%), dibatasi maksimal {formulaConfig.maxNilaiRapot}{' '}
+                0/Kosong → {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · TP terisi = Asli × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP × 60%) + (Nilai SAS asli × 40%), Batas Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot}{' '}
                 {formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
                   ? '(hanya Formatif siswa melebihi batas yang diturunkan agar proses & hasil cocok).'
                   : '(jika ada siswa melebihi, Formatif 1 kelas diturunkan adil).'}
@@ -940,8 +941,16 @@ export function LedgerDashboardView({
                               )
                             : isTp80Absen20
                             ? Math.round(
-                                (Math.min(100, Math.round(editScores[tp.pKey] * 0.8 + nilaiKehadiranRaw * 0.2)) +
-                                  Math.min(100, Math.round(editScores[tp.fKey] * 0.8 + nilaiKehadiranRaw * 0.2))) /
+                                (calcTpComponentV5(
+                                  editScores[tp.pKey],
+                                  nilaiKehadiranRaw,
+                                  classFormula
+                                ) +
+                                  calcTpComponentV5(
+                                    editScores[tp.fKey],
+                                    nilaiKehadiranRaw,
+                                    classFormula
+                                  )) /
                                   2
                               )
                             : Math.round((editScores[tp.pKey] + editScores[tp.fKey]) / 2)

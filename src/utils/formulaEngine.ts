@@ -468,6 +468,32 @@ export function calcTpAvgWithAttendance(
 }
 
 /**
+ * Hitung komponen TP (Praktek atau Formatif) untuk Versi 5 (80% Asli + 20% Absen).
+ * Jika nilai asli 0 atau kosong, disesuaikan ke rentang Penyesuaian Nilai 0 Min–Maks sesuai kondisi kehadiran.
+ */
+export function calcTpComponentV5(
+  rawScore: number | null | undefined,
+  nilaiKehadiranRaw: number,
+  config: Pick<
+    FormulaConfig,
+    'nilaiMinimalKosongNol' | 'nilaiMaksimalKosong' | 'maxNilaiKehadiran'
+  >
+): number {
+  const rawStored = resolveRawUploadedScore(rawScore);
+  const minKosong = config.nilaiMinimalKosongNol ?? 40;
+  const maxKosong = config.nilaiMaksimalKosong ?? 60;
+  const maxHadir = Math.max(1, config.maxNilaiKehadiran ?? 90);
+
+  if (rawStored <= 0) {
+    const attendanceRatio = clamp(nilaiKehadiranRaw / maxHadir, 0, 1);
+    const filled = Math.round(minKosong + (maxKosong - minKosong) * attendanceRatio);
+    return clamp(filled, minKosong, maxKosong);
+  }
+
+  return clamp(Math.round(rawStored * 0.8 + nilaiKehadiranRaw * 0.2), 0, 100);
+}
+
+/**
  * Tingkat ketercapaian antar TP 1..4 menggunakan:
  * Skor TP_i = (Rata2 TP_i + Nilai SAS) / 2 (bulat)
  * Menampilkan tepat 1 T (Tertinggi) dan 1 R (Terendah) saja; 2 kolom lainnya dikosongkan.
@@ -977,18 +1003,16 @@ export function computeStudentReport(
     nilaiSasRawW
   );
 
-  // Versi 5: Nilai Asli TP (Praktek & Formatif) × 80% + Nilai Absen × 20%;
-  // Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS × 40%), dibatasi maxNilaiRapot
-  const blend8020 = (rawVal: number) =>
-    clamp(Math.round(rawVal * 0.8 + nilaiKehadiranRaw * 0.2), 0, 100);
-  const p1V5 = blend8020(t1.praktekResolved);
-  const f1V5Raw = blend8020(t1.formatifResolved);
-  const p2V5 = blend8020(t2.praktekResolved);
-  const f2V5Raw = blend8020(t2.formatifResolved);
-  const p3V5 = blend8020(t3.praktekResolved);
-  const f3V5Raw = blend8020(t3.formatifResolved);
-  const p4V5 = blend8020(t4.praktekResolved);
-  const f4V5Raw = blend8020(t4.formatifResolved);
+  // Versi 5: Nilai Asli TP (Praktek & Formatif) × 80% + Nilai Absen × 20% (jika 0/kosong -> rentang nilai 0 Min–Maks);
+  // Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS × 40%), dibatasi [minNilaiRapot .. maxNilaiRapot]
+  const p1V5 = calcTpComponentV5(t1.praktekResolved, nilaiKehadiranRaw, safeConfig);
+  const f1V5Raw = calcTpComponentV5(t1.formatifResolved, nilaiKehadiranRaw, safeConfig);
+  const p2V5 = calcTpComponentV5(t2.praktekResolved, nilaiKehadiranRaw, safeConfig);
+  const f2V5Raw = calcTpComponentV5(t2.formatifResolved, nilaiKehadiranRaw, safeConfig);
+  const p3V5 = calcTpComponentV5(t3.praktekResolved, nilaiKehadiranRaw, safeConfig);
+  const f3V5Raw = calcTpComponentV5(t3.formatifResolved, nilaiKehadiranRaw, safeConfig);
+  const p4V5 = calcTpComponentV5(t4.praktekResolved, nilaiKehadiranRaw, safeConfig);
+  const f4V5Raw = calcTpComponentV5(t4.formatifResolved, nilaiKehadiranRaw, safeConfig);
 
   const nilaiSasV5 = nilaiSasAsli;
   const cappedV5 = adjustFormativesForMaxRapot({
@@ -1012,7 +1036,9 @@ export function computeStudentReport(
   const kontribusiTpV5 = Math.round(rataTpV5 * 0.6);
   const kontribusiSasV5 = Math.round(nilaiSasV5 * 0.4);
   const rapotV5Unclamped = cappedV5.rapotUnclamped;
-  const rapotV5 = Math.round(clamp(rapotV5Unclamped, 0, safeConfig.maxNilaiRapot));
+  const rapotV5 = Math.round(
+    clamp(rapotV5Unclamped, safeConfig.minNilaiRapot, safeConfig.maxNilaiRapot)
+  );
   const ketercapaianTpV5 = computeTpAchievement(tp1V5, tp2V5, tp3V5, tp4V5, nilaiSasV5);
 
   return {
@@ -1701,7 +1727,7 @@ export function computeAllStudentReports(
           wSAS: 0.4,
           pointsToDeduct: maxDropV5,
           mode: safeCfg.modePembatasanRapotMaks,
-          minRapotFloor: 0,
+          minRapotFloor: safeCfg.minNilaiRapot,
         });
 
         r.tp1FormatifV5 = adj.formatif[0];
@@ -1715,7 +1741,9 @@ export function computeAllStudentReports(
         r.rataRataTpV5 = adj.rataTp;
         r.kontribusiTpV5 = Math.round(adj.rataTp * 0.6);
         r.nilaiRapotV5SebelumClamp = adj.rapotUnclamped;
-        r.nilaiRapotV5 = Math.round(clamp(adj.rapotUnclamped, 0, safeCfg.maxNilaiRapot));
+        r.nilaiRapotV5 = Math.round(
+          clamp(adj.rapotUnclamped, safeCfg.minNilaiRapot, safeCfg.maxNilaiRapot)
+        );
         r.selisihV5 = r.nilaiRapotV5 - r.nilaiRapotAsli;
         r.ketercapaianTpV5 = computeTpAchievement(
           r.tp1V5,
