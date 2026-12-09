@@ -4,7 +4,7 @@ export type TpStatus = 'T' | 'R' | '';
 
 export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank' | 'raw_weighted' | 'tp80_absen20';
 
-export type MaxRapotCapMode = 'highest_formatif' | 'even_formatif';
+export type MaxRapotCapMode = 'highest_formatif' | 'even_formatif' | 'cap_rapot_only';
 
 export interface StudentRecord {
   id: string;

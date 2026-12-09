@@ -200,7 +200,11 @@ export function normalizeFormulaConfig(
   const modeRaw =
     incoming.modePembatasanRapotMaks ?? base.modePembatasanRapotMaks ?? 'highest_formatif';
   const modePembatasanRapotMaks: MaxRapotCapMode =
-    modeRaw === 'even_formatif' ? 'even_formatif' : 'highest_formatif';
+    modeRaw === 'even_formatif'
+      ? 'even_formatif'
+      : modeRaw === 'cap_rapot_only'
+      ? 'cap_rapot_only'
+      : 'highest_formatif';
 
   return {
     hariEfektif: Math.max(1, Number.isFinite(hariRaw) ? Math.round(hariRaw) : 120),
@@ -574,7 +578,7 @@ export function adjustFormativesForMaxRapot(params: {
   };
 
   let state = evalState();
-  if (state.rapotUnclamped <= maxNilaiRapot) {
+  if (mode === 'cap_rapot_only' || state.rapotUnclamped <= maxNilaiRapot) {
     return { formatif: f, ...state, adjusted: false };
   }
 

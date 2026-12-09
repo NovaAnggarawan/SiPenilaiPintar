@@ -3,6 +3,7 @@ import { Check, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import type {
   ClassAttendanceFormulaOverride,
   FormulaConfig,
+  MaxRapotCapMode,
 } from '../types/grading';
 import {
   computeAllStudentReports,
@@ -253,11 +254,15 @@ export function FormulaConfigView({
             2) Penyesuaian Praktek &amp; Formatif: 0/Kosong → {normalizedDraft.nilaiMinimalKosongNol}–{normalizedDraft.nilaiMaksimalKosong} · &lt;{normalizedDraft.batasNilaiRendah} → naik {normalizedDraft.minNilaiNaikRendah}–{normalizedDraft.maxNilaiDiBawahBatas} · {normalizedDraft.batasNilaiRendah}–{normalizedDraft.batasNilaiBawah - 1} → maks {normalizedDraft.maxNilaiDiBawahBatas} · {normalizedDraft.batasNilaiBawah}–{normalizedDraft.maxNilaiPraktekFormatif - 1} → ({normalizedDraft.bobotKehadiranKomponen}% Hadir + {normalizedDraft.bobotNilaiAsliKomponen}% Asli) · ≥{normalizedDraft.maxNilaiPraktekFormatif} → maks {normalizedDraft.maxNilaiPraktekFormatif}
           </p>
           <p>
-            3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (jika &gt; {normalizedDraft.maxNilaiRapot}, Formatif diturunkan{' '}
-            {normalizedDraft.modePembatasanRapotMaks === 'even_formatif'
-              ? 'merata di semua TP'
-              : 'dari nilai Formatif tertinggi'}
-            {' '}untuk seluruh siswa 1 kelas agar adil)
+            3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (
+            {normalizedDraft.modePembatasanRapotMaks === 'cap_rapot_only'
+              ? `jika > ${normalizedDraft.maxNilaiRapot}, dibatasi di nilai rapot tertinggi ${normalizedDraft.maxNilaiRapot} saja tanpa mengurangi Formatif`
+              : `jika > ${normalizedDraft.maxNilaiRapot}, Formatif diturunkan ${
+                  normalizedDraft.modePembatasanRapotMaks === 'even_formatif'
+                    ? 'merata di semua TP'
+                    : 'dari nilai Formatif tertinggi'
+                } untuk seluruh siswa 1 kelas agar adil`}
+            )
           </p>
           <p>
             4) Ketercapaian TP (R / T) = (Rata2 TP_i + Nilai SAS) ÷ 2
@@ -658,19 +663,24 @@ export function FormulaConfigView({
                 </label>
                 <select
                   value={draft.modePembatasanRapotMaks ?? 'highest_formatif'}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const nextMode: MaxRapotCapMode =
+                      val === 'even_formatif'
+                        ? 'even_formatif'
+                        : val === 'cap_rapot_only'
+                        ? 'cap_rapot_only'
+                        : 'highest_formatif';
                     setDraft({
                       ...draft,
-                      modePembatasanRapotMaks:
-                        e.target.value === 'even_formatif'
-                          ? 'even_formatif'
-                          : 'highest_formatif',
-                    })
-                  }
+                      modePembatasanRapotMaks: nextMode,
+                    });
+                  }}
                   className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
                 >
                   <option value="highest_formatif">Kurangi Formatif Tertinggi</option>
                   <option value="even_formatif">Kurangi Formatif Merata Semua TP</option>
+                  <option value="cap_rapot_only">Maksimalkan Nilai Rapot Tertinggi Saja</option>
                 </select>
               </div>
             </div>
