@@ -578,7 +578,7 @@ export function adjustFormativesForMaxRapot(params: {
   };
 
   let state = evalState();
-  if (mode === 'cap_rapot_only' || state.rapotUnclamped <= maxNilaiRapot) {
+  if (state.rapotUnclamped <= maxNilaiRapot) {
     return { formatif: f, ...state, adjusted: false };
   }
 
@@ -1475,18 +1475,19 @@ export function computeAllStudentReports(
   }
 
   // 3) Penyesuaian Adil 1 Kelas:
-  // Jika ada siswa di suatu kelas yang nilai Formatifnya diturunkan karena nilai rapot melebihi maxNilaiRapot,
-  // maka seluruh siswa di kelas tersebut juga diturunkan nilai Formatifnya secara proporsional/adil.
-  const reportsByClass = new Map<string, ComputedStudentReport[]>();
-  for (const r of baseReports) {
-    const classKey = (r.kelas || '').trim().toLowerCase();
-    const bucket = reportsByClass.get(classKey) ?? [];
-    bucket.push(r);
-    reportsByClass.set(classKey, bucket);
-  }
+  // Jika mode bukan 'cap_rapot_only' dan ada siswa di suatu kelas yang nilai Formatifnya diturunkan
+  // karena nilai rapot melebihi maxNilaiRapot, maka seluruh siswa di kelas tersebut juga diturunkan Formatifnya.
+  if (safeGlobal.modePembatasanRapotMaks !== 'cap_rapot_only') {
+    const reportsByClass = new Map<string, ComputedStudentReport[]>();
+    for (const r of baseReports) {
+      const classKey = (r.kelas || '').trim().toLowerCase();
+      const bucket = reportsByClass.get(classKey) ?? [];
+      bucket.push(r);
+      reportsByClass.set(classKey, bucket);
+    }
 
-  for (const classReports of reportsByClass.values()) {
-    if (classReports.length <= 1) continue;
+    for (const classReports of reportsByClass.values()) {
+      if (classReports.length <= 1) continue;
 
     // Versi 1
     const maxDropV1 = Math.max(0, ...classReports.map((r) => r.formatifCapDropV1));
@@ -1725,6 +1726,7 @@ export function computeAllStudentReports(
         );
         r.formatifCapDropV5 = adj.deducted;
       }
+    }
     }
   }
 

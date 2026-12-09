@@ -495,7 +495,7 @@ export function LedgerDashboardView({
                 <span className="font-semibold text-sky-800">Versi 5 (80% Asli TP + 20% Nilai Absen):</span>{' '}
                 Setiap nilai asli TP (Praktek &amp; Formatif) × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS asli × 40%), dibatasi maksimal {formulaConfig.maxNilaiRapot}{' '}
                 {formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
-                  ? '(maksimalkan nilai rapot tertinggi saja).'
+                  ? '(hanya Formatif siswa melebihi batas yang diturunkan agar proses & hasil cocok).'
                   : '(jika ada siswa melebihi, Formatif 1 kelas diturunkan adil).'}
               </>
             ) : (
@@ -525,7 +525,9 @@ export function LedgerDashboardView({
               if (adjustedClasses.length === 0) return null;
               return (
                 <span className="ml-2 font-medium text-amber-800">
-                  · Penyesuaian batas maks {formulaConfig.maxNilaiRapot} aktif serentak di kelas: {adjustedClasses.join(', ')}.
+                  {formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
+                    ? `· Penyesuaian Formatif batas maks ${formulaConfig.maxNilaiRapot} aktif pada siswa tertinggi di kelas: ${adjustedClasses.join(', ')}.`
+                    : `· Penyesuaian batas maks ${formulaConfig.maxNilaiRapot} aktif serentak di kelas: ${adjustedClasses.join(', ')}.`}
                 </span>
               );
             })()}
@@ -1028,7 +1030,9 @@ export function LedgerDashboardView({
                                     ? r.formatifCapDropV5
                                     : 0;
                                   return activeDrop > 0
-                                    ? ` · Penyesuaian batas maks 1 kelas: -${activeDrop} total poin Formatif`
+                                    ? formulaConfig.modePembatasanRapotMaks === 'cap_rapot_only'
+                                      ? ` · Penyesuaian batas maks: -${activeDrop} total poin Formatif`
+                                      : ` · Penyesuaian batas maks 1 kelas: -${activeDrop} total poin Formatif`
                                     : '';
                                 })()
                               }`}

@@ -256,7 +256,7 @@ export function FormulaConfigView({
           <p>
             3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (
             {normalizedDraft.modePembatasanRapotMaks === 'cap_rapot_only'
-              ? `jika > ${normalizedDraft.maxNilaiRapot}, dibatasi di nilai rapot tertinggi ${normalizedDraft.maxNilaiRapot} saja tanpa mengurangi Formatif`
+              ? `jika > ${normalizedDraft.maxNilaiRapot}, hanya siswa yang melebihi yang diturunkan Formatifnya agar rumus & nilai rapot tepat ${normalizedDraft.maxNilaiRapot} tanpa menurunkan siswa lain`
               : `jika > ${normalizedDraft.maxNilaiRapot}, Formatif diturunkan ${
                   normalizedDraft.modePembatasanRapotMaks === 'even_formatif'
                     ? 'merata di semua TP'
