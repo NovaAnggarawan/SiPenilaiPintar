@@ -222,7 +222,7 @@ export function DashboardOverviewView({
             {isRaw &&
               'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa pembobotan kehadiran.'}
             {isAutoRank &&
-              'Versi 3 aktif: Nilai otomatis berbasis upload & kehadiran — siswa kehadiran 100% selalu paling tinggi di atas siswa kehadiran ≤99%.'}
+              'Versi 3 aktif: Nilai TP otomatis disesuaikan dengan kehadiran (100% selalu tertinggi di atas ≤99%) tanpa mengubah nilai SAS asli.'}
           </p>
         </div>
 
@@ -381,7 +381,7 @@ export function DashboardOverviewView({
               </>
             ) : isAutoRank ? (
               <>
-                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Prioritas 100% &gt; ≤99% berbasis nilai upload{' '}
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Prioritas 100% &gt; ≤99% (SAS asli tetap){' '}
               </>
             ) : (
               <>
@@ -536,7 +536,7 @@ export function DashboardOverviewView({
                     {isWeighted
                       ? 'Klik nama siswa untuk melihat rincian perhitungannya.'
                       : isAutoRank
-                      ? 'Siswa dengan kehadiran 100% dipastikan lebih tinggi daripada siswa kehadiran ≤99% berbasis nilai upload.'
+                      ? 'Siswa kehadiran 100% dipastikan lebih tinggi daripada siswa kehadiran ≤99% (nilai SAS asli tidak diubah).'
                       : 'Menampilkan nilai rapot murni dari Praktek, Formatif, dan SAS yang diupload.'}
                   </p>
                 </div>

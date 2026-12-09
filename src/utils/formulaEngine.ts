@@ -618,7 +618,8 @@ export function computeStudentReport(
   const f3AutoBase = fillUploadForAuto(t3.formatifResolved);
   const p4AutoBase = fillUploadForAuto(t4.praktekResolved);
   const f4AutoBase = fillUploadForAuto(t4.formatifResolved);
-  const sasAutoBase = fillUploadForAuto(nilaiSasAsli);
+  // Versi 3: Nilai SAS tetap murni sesuai nilai asli yang diupload (tidak diubah)
+  const sasAutoBase = nilaiSasAsli;
 
   const tp1AutoBase = Math.round((p1AutoBase + f1AutoBase) / 2);
   const tp2AutoBase = Math.round((p2AutoBase + f2AutoBase) / 2);
@@ -719,6 +720,35 @@ export function computeStudentReport(
   };
 }
 
+function getAutoAchievableBounds(
+  report: ComputedStudentReport,
+  baseScores: {
+    p1: number;
+    f1: number;
+    p2: number;
+    f2: number;
+    p3: number;
+    f3: number;
+    p4: number;
+    f4: number;
+    sas: number;
+    baseRapot: number;
+  },
+  config: FormulaConfig
+): { minAchievable: number; maxAchievable: number } {
+  const safeCfg = resolveEffectiveFormulaForClass(config, report.kelas).config;
+  const minBound = safeCfg.minNilaiRapot;
+  const maxBound = safeCfg.maxNilaiRapot;
+  const totalW = Math.max(1, safeCfg.bobotTP + safeCfg.bobotSAS);
+  const wTP = safeCfg.bobotTP / totalW;
+  const wSAS = safeCfg.bobotSAS / totalW;
+  const sas = baseScores.sas; // Tetap sesuai nilai SAS asli upload
+
+  const minAchievable = Math.round(clamp(Math.round(0 * wTP + sas * wSAS), minBound, maxBound));
+  const maxAchievable = Math.round(clamp(Math.round(100 * wTP + sas * wSAS), minBound, maxBound));
+  return { minAchievable, maxAchievable };
+}
+
 function buildAutoComponentsForTarget(
   report: ComputedStudentReport,
   baseScores: {
@@ -743,9 +773,10 @@ function buildAutoComponentsForTarget(
   const totalW = Math.max(1, safeCfg.bobotTP + safeCfg.bobotSAS);
   const wTP = safeCfg.bobotTP / totalW;
   const wSAS = safeCfg.bobotSAS / totalW;
+  const sas = baseScores.sas; // SAS tidak pernah diubah dari nilai asli upload
 
-  const evalScores = (delta: number) => {
-    const shift = (val: number) => clamp(Math.round(val + delta), minBound, maxBound);
+  const evalScores = (delta: number, tpMinFloor: number) => {
+    const shift = (val: number) => clamp(Math.round(val + delta), tpMinFloor, 100);
     const p1 = shift(baseScores.p1);
     const f1 = shift(baseScores.f1);
     const p2 = shift(baseScores.p2);
@@ -754,7 +785,6 @@ function buildAutoComponentsForTarget(
     const f3 = shift(baseScores.f3);
     const p4 = shift(baseScores.p4);
     const f4 = shift(baseScores.f4);
-    const sas = shift(baseScores.sas);
 
     const tp1 = Math.round((p1 + f1) / 2);
     const tp2 = Math.round((p2 + f2) / 2);
@@ -766,25 +796,43 @@ function buildAutoComponentsForTarget(
     return { p1, f1, p2, f2, p3, f3, p4, f4, sas, tp1, tp2, tp3, tp4, rataTp, unclamped, rapot };
   };
 
-  let bestDelta = targetRapot - baseScores.baseRapot;
-  let best = evalScores(bestDelta);
+  const pickBestForFloor = (tpMinFloor: number) => {
+    let bestCandidate = evalScores(0, tpMinFloor);
+    let bestInBounds = false;
+    let bestErr = Number.POSITIVE_INFINITY;
+    let bestAbsDelta = Number.POSITIVE_INFINITY;
 
-  // Koreksi halus agar pas di target dan selalu mematuhi batas minAllowed / maxAllowed
-  for (let step = 0; step < 120; step++) {
-    const tooHigh = constraints?.maxAllowed !== undefined && best.rapot > constraints.maxAllowed;
-    const tooLow = constraints?.minAllowed !== undefined && best.rapot < constraints.minAllowed;
-    if (!tooHigh && !tooLow && best.rapot === targetRapot) break;
-    if (tooHigh || best.rapot > targetRapot) {
-      bestDelta -= 1;
-    } else if (tooLow || best.rapot < targetRapot) {
-      bestDelta += 1;
-    } else {
-      break;
+    for (let delta = -100; delta <= 100; delta++) {
+      const cand = evalScores(delta, tpMinFloor);
+      const inBounds =
+        (constraints?.minAllowed === undefined || cand.rapot >= constraints.minAllowed) &&
+        (constraints?.maxAllowed === undefined || cand.rapot <= constraints.maxAllowed);
+      const err = Math.abs(cand.rapot - targetRapot);
+      const absDelta = Math.abs(delta);
+
+      if (
+        (inBounds && !bestInBounds) ||
+        (inBounds === bestInBounds &&
+          (err < bestErr || (err === bestErr && absDelta < bestAbsDelta)))
+      ) {
+        bestCandidate = cand;
+        bestInBounds = inBounds;
+        bestErr = err;
+        bestAbsDelta = absDelta;
+      }
     }
-    const candidate = evalScores(bestDelta);
-    best = candidate;
-    if (bestDelta < -100 || bestDelta > 100) break;
+    return { bestCandidate, bestInBounds };
+  };
+
+  // Utamakan TP dalam rentang [minNilaiRapot..100]; turunkan batas bawah TP ke 0 hanya jika diperlukan untuk memenuhi batas atas (tanpa mengubah SAS)
+  let picked = pickBestForFloor(minBound);
+  if (!picked.bestInBounds) {
+    const fallback = pickBestForFloor(0);
+    if (fallback.bestInBounds) {
+      picked = fallback;
+    }
   }
+  const best = picked.bestCandidate;
 
   return {
     tp1PraktekAuto: best.p1,
@@ -819,7 +867,7 @@ function buildAutoComponentsForTarget(
 /**
  * Menghitung laporan seluruh siswa sekaligus menerapkan Versi 3:
  * Siswa dengan kehadiran 100% selalu memiliki nilai di atas seluruh siswa dengan kehadiran <=99%,
- * dengan tetap mengacu pada proporsi nilai yang sudah diupload.
+ * dengan tetap mengacu pada proporsi nilai yang sudah diupload dan TIDAK mengubah nilai SAS asli.
  */
 export function computeAllStudentReports(
   students: StudentRecord[],
@@ -836,7 +884,7 @@ export function computeAllStudentReports(
   const fullGroup = baseReports.filter(isFullAttendance);
   const nonFullGroup = baseReports.filter((r) => !isFullAttendance(r));
 
-  // Simpan komponen dasar tiap siswa
+  // Simpan komponen dasar tiap siswa (SAS dipertahankan murni nilai asli upload)
   const baseMap = new Map(
     baseReports.map((r) => [
       r.id,
@@ -849,22 +897,20 @@ export function computeAllStudentReports(
         f3: r.tp3FormatifAuto,
         p4: r.tp4PraktekAuto,
         f4: r.tp4FormatifAuto,
-        sas: r.nilaiSasAuto,
+        sas: r.nilaiSasAsli,
         baseRapot: r.nilaiRapotAuto,
       },
     ])
   );
 
-  // 1) Hitung target untuk kelompok kehadiran 100%
+  // 1) Hitung target untuk kelompok kehadiran 100% (hanya mengubah TP, SAS tetap asli)
   let minFullRapot = maxBound;
-  const fullTargets = new Map<string, number>();
 
   if (fullGroup.length > 0) {
     const fullBases = fullGroup.map((r) => r.nilaiRapotAuto);
     const minFullBase = Math.min(...fullBases);
     const maxFullBase = Math.max(...fullBases);
 
-    // Jika ada siswa <100%, pastikan kelompok 100% punya lantai nilai minimal yang kuat (default 85 atau proporsional di atas minBound)
     const floor100 =
       nonFullGroup.length > 0
         ? Math.max(
@@ -874,6 +920,9 @@ export function computeAllStudentReports(
         : minBound;
 
     for (const r of fullGroup) {
+      const baseScores = baseMap.get(r.id)!;
+      const { minAchievable, maxAchievable } = getAutoAchievableBounds(r, baseScores, config);
+
       let target = r.nilaiRapotAuto;
       if (nonFullGroup.length > 0 && minFullBase < floor100) {
         const spanBase = Math.max(1, maxFullBase - minFullBase);
@@ -881,17 +930,13 @@ export function computeAllStudentReports(
         const ratio = maxFullBase === minFullBase ? 0.5 : (r.nilaiRapotAuto - minFullBase) / spanBase;
         target = Math.round(floor100 + ratio * (topTarget - floor100));
       }
-      target = Math.round(clamp(target, floor100, maxBound));
-      fullTargets.set(r.id, target);
-    }
 
-    // Terapkan komponen Versi 3 ke kelompok 100% terlebih dahulu untuk mendapatkan minFullRapot aktual
-    for (const r of fullGroup) {
-      const target = fullTargets.get(r.id) ?? r.nilaiRapotAuto;
-      const baseScores = baseMap.get(r.id)!;
+      const effectiveMin = Math.min(floor100, maxAchievable);
+      target = Math.round(clamp(target, Math.max(minAchievable, effectiveMin), maxAchievable));
+
       const applied = buildAutoComponentsForTarget(r, baseScores, target, config, {
-        minAllowed: floor100,
-        maxAllowed: maxBound,
+        minAllowed: Math.max(minAchievable, effectiveMin),
+        maxAllowed: maxAchievable,
       });
       Object.assign(r, applied);
       if (applied.nilaiRapotAuto < minFullRapot) {
@@ -900,12 +945,11 @@ export function computeAllStudentReports(
     }
   }
 
-  // 2) Hitung target untuk kelompok kehadiran <= 99% (wajib strictly < minFullRapot jika ada siswa 100%)
+  // 2) Hitung target untuk kelompok kehadiran <= 99% (wajib strictly < minFullRapot jika ada siswa 100%, tanpa mengubah SAS)
   if (nonFullGroup.length > 0) {
     const hasFull = fullGroup.length > 0;
     const ceilingNonFull = hasFull ? Math.max(minBound, minFullRapot - 1) : maxBound;
 
-    // Skor kandidat berbasis nilai yang diupload (80%) + rasio kehadiran (<100%, bobot 20%)
     const candidates = nonFullGroup.map((r) => {
       const attFactor = clamp(r.persentaseKehadiran / 100, 0, 0.99);
       const rawCandidate = r.nilaiRapotAuto * (0.8 + 0.2 * attFactor);
@@ -916,22 +960,24 @@ export function computeAllStudentReports(
     const minCandidate = Math.min(...candidates.map((c) => c.rawCandidate));
 
     for (const { r, rawCandidate } of candidates) {
+      const baseScores = baseMap.get(r.id)!;
+      const { minAchievable, maxAchievable } = getAutoAchievableBounds(r, baseScores, config);
+      const effectiveCeiling = Math.max(minAchievable, Math.min(ceilingNonFull, maxAchievable));
+
       let target: number;
-      if (!hasFull || maxCandidate <= ceilingNonFull) {
-        target = Math.round(clamp(rawCandidate, minBound, ceilingNonFull));
+      if (!hasFull || maxCandidate <= effectiveCeiling) {
+        target = Math.round(clamp(rawCandidate, minAchievable, effectiveCeiling));
       } else {
-        // Skala proporsional agar nilai tertinggi <100% tepat berada di bawah nilai terendah 100%, tetap mempertahankan urutan upload & kehadiran
         const denom = Math.max(1, maxCandidate - Math.min(minBound, minCandidate));
         const baseFloor = Math.min(minBound, minCandidate);
         const norm = clamp((rawCandidate - baseFloor) / denom, 0, 1);
-        target = Math.round(minBound + norm * Math.max(0, ceilingNonFull - minBound));
+        target = Math.round(minAchievable + norm * Math.max(0, effectiveCeiling - minAchievable));
       }
-      target = Math.round(clamp(target, minBound, ceilingNonFull));
+      target = Math.round(clamp(target, minAchievable, effectiveCeiling));
 
-      const baseScores = baseMap.get(r.id)!;
       const applied = buildAutoComponentsForTarget(r, baseScores, target, config, {
-        minAllowed: minBound,
-        maxAllowed: ceilingNonFull,
+        minAllowed: minAchievable,
+        maxAllowed: effectiveCeiling,
       });
       Object.assign(r, applied);
     }

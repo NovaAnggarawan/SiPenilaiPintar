@@ -48,7 +48,7 @@ export function exportToExcel(
       isWeighted
         ? `Formula: Kehadiran = (((H*${config.bobotHadir})+(S*${config.bobotSakit})+(I*${config.bobotIzin})+(A*${config.bobotAlpa}))/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir + ${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`
         : isAutoRank
-        ? `Mode Otomatis Kehadiran (Versi 3): Siswa kehadiran 100% berada pada kelompok tertinggi di atas siswa kehadiran <=99%, disesuaikan dari nilai upload (${config.bobotTP}% TP + ${config.bobotSAS}% SAS, Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
+        ? `Mode Otomatis Kehadiran (Versi 3): Siswa kehadiran 100% lebih tinggi dari siswa <=99%, nilai SAS tetap asli (${config.bobotTP}% TP + ${config.bobotSAS}% SAS, Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
         : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`,
     ],
     [],
@@ -309,7 +309,7 @@ export function exportToPdf(
     isWeighted
       ? `Formula: Hadir = ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir+${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`
       : isAutoRank
-      ? `Mode Otomatis Kehadiran (Versi 3): Siswa kehadiran 100% lebih tinggi dari seluruh siswa <=99% berbasis nilai upload (${config.bobotTP}% TP+${config.bobotSAS}% SAS, Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
+      ? `Mode Otomatis Kehadiran (Versi 3): Siswa kehadiran 100% lebih tinggi dari <=99%, nilai SAS tetap asli (${config.bobotTP}% TP+${config.bobotSAS}% SAS, Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
       : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`,
     10,
     22.5

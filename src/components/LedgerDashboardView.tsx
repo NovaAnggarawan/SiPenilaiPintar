@@ -321,7 +321,7 @@ export function LedgerDashboardView({
             {isRaw &&
               'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa ada pembobotan kehadiran.'}
             {isAutoRank &&
-              'Versi 3 aktif: Nilai otomatis menyesuaikan hasil upload & kehadiran — siswa kehadiran 100% dijamin lebih tinggi daripada semua siswa kehadiran ≤99%.'}
+              'Versi 3 aktif: Nilai TP otomatis menyesuaikan kehadiran — siswa 100% selalu tertinggi di atas ≤99%, tanpa mengubah nilai asli SAS.'}
           </p>
         </div>
         <div className="inline-flex flex-wrap items-center rounded-lg border border-slate-300 bg-slate-100 p-1 gap-1 shrink-0">
@@ -441,7 +441,7 @@ export function LedgerDashboardView({
             ) : isAutoRank ? (
               <>
                 <span className="font-semibold text-indigo-800">Versi 3 (Otomatis Kehadiran · 100% Tertinggi):</span>{' '}
-                Berdasarkan nilai yang diupload, seluruh siswa dengan kehadiran 100% berada di posisi tertinggi dan setiap siswa kehadiran ≤99% otomatis disesuaikan di bawahnya.
+                Nilai TP disesuaikan agar siswa kehadiran 100% selalu berada di atas siswa kehadiran ≤99% berbasis nilai upload, sedangkan <span className="font-semibold text-slate-800">nilai SAS tetap asli</span>.
               </>
             ) : (
               <>
