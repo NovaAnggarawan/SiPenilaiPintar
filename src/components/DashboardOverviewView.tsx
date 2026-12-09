@@ -464,7 +464,7 @@ export function DashboardOverviewView({
               </>
             ) : isTp80Absen20 ? (
               <>
-                TP (Prk/Frm) = 80% Asli + 20% Absen · Rapot = 60% TP + 40% SAS asli{' '}
+                Rapot Maks {formulaConfig.maxNilaiRapot} · TP (Prk/Frm) = 80% Asli + 20% Absen · Rapot = 60% TP + 40% SAS asli{' '}
               </>
             ) : (
               <>

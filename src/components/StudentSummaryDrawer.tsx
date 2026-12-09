@@ -566,6 +566,33 @@ export function StudentSummaryDrawer({
                         : student.kontribusiSasAsli}
                     </td>
                   </tr>
+                  {(() => {
+                    const activeDrop = isWeighted
+                      ? student.formatifCapDropV1
+                      : isAutoRank
+                      ? student.formatifCapDropV3
+                      : isRawWeighted
+                      ? student.formatifCapDropV4
+                      : isTp80Absen20
+                      ? student.formatifCapDropV5
+                      : 0;
+                    if (activeDrop <= 0) return null;
+                    return (
+                      <tr>
+                        <td className="px-4 py-2.5 font-sans text-amber-800">
+                          Penyesuaian Formatif 1 Kelas (Maks {config.maxNilaiRapot})
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-500 font-sans">
+                          {config.modePembatasanRapotMaks === 'even_formatif'
+                            ? 'Dikurangi merata di semua TP'
+                            : 'Dikurangi dari Formatif tertinggi'}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-medium text-amber-800">
+                          -{activeDrop} poin
+                        </td>
+                      </tr>
+                    );
+                  })()}
                   <tr>
                     <td className="px-4 py-2.5 font-sans text-slate-700">
                       Nilai Rapot Sebelum Batas Min–Maks
@@ -599,7 +626,7 @@ export function StudentSummaryDrawer({
                     </td>
                     <td className="px-4 py-3 text-slate-600 font-sans">
                       {isTp80Absen20
-                        ? 'Rata2 TP × 60% + SAS × 40% (bulat 0–100)'
+                        ? `Rata2 TP × 60% + SAS × 40% (Maks ${config.maxNilaiRapot}, bulat)`
                         : `Batas Rapot ${config.minNilaiRapot}–${config.maxNilaiRapot} (bulat tanpa desimal)`}
                     </td>
                     <td className="px-4 py-3 text-right text-base font-bold text-teal-800">

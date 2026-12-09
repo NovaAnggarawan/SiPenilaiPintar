@@ -88,7 +88,8 @@ function loadLocalDb(): SchoolDatabaseSchema {
           parsed.formulaConfig.maxNilaiDiBawahBatas === undefined ||
           parsed.formulaConfig.maxNilaiPraktekFormatif === undefined ||
           parsed.formulaConfig.minNilaiRapot === undefined ||
-          parsed.formulaConfig.maxNilaiRapot === undefined
+          parsed.formulaConfig.maxNilaiRapot === undefined ||
+          parsed.formulaConfig.modePembatasanRapotMaks === undefined
         ) {
           const prevCfg = { ...parsed.formulaConfig } as Partial<FormulaConfig>;
           if (prevCfg.minNilaiNaikRendah === undefined && prevCfg.nilaiMaksimalKosong === 70) {

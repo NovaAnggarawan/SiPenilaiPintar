@@ -58,7 +58,7 @@ export function exportToExcel(
         : isRawWeighted
         ? `Mode Asli x Bobot Kehadiran (Versi 4): Semua nilai tetap asli (tanpa auto-isi 0), Prk & Frm tiap TP x Bobot Kehadiran ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}), SAS asli, Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
         : isTp80Absen20
-        ? `Mode Versi 5 (TP 80% + Absen 20%): Prk & Frm TP = (Nilai Asli x 80%) + (Nilai Absen x 20%) | Rapot = (Rata2 TP keseluruhan x 60%) + (Nilai SAS asli x 40%) | Ketercapaian = (Rata2 TP+SAS)/2`
+        ? `Mode Versi 5 (TP 80% + Absen 20%): Prk & Frm TP = (Nilai Asli x 80%) + (Nilai Absen x 20%) | Rapot = (Rata2 TP keseluruhan x 60%) + (Nilai SAS asli x 40%) | Maks ${config.maxNilaiRapot} | Ketercapaian = (Rata2 TP+SAS)/2`
         : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`,
     ],
     [],
@@ -557,7 +557,7 @@ export function exportToPdf(
       : isRawWeighted
       ? `Mode Asli x Bobot Kehadiran (Versi 4): Semua nilai asli, tiap Prk/Frm TP x Bobot Kehadiran ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}), SAS asli, Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS`
       : isTp80Absen20
-      ? 'Mode Versi 5: Prk/Frm TP = (Nilai Asli x 80%) + (Nilai Absen x 20%) | Rapot = (Rata2 TP keseluruhan x 60%) + (Nilai SAS asli x 40%) | Ket = (TP+SAS)/2'
+      ? `Mode Versi 5: Prk/Frm TP = (Nilai Asli x 80%) + (Nilai Absen x 20%) | Rapot = (Rata2 TP keseluruhan x 60%) + (Nilai SAS asli x 40%) | Maks ${config.maxNilaiRapot} | Ket = (TP+SAS)/2`
       : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`,
     10,
     22.5
@@ -1365,7 +1365,7 @@ export function exportSingleStudentPdf(
           ? 'NILAI RAPOT AKHIR (80% TP + 20% ABSEN)'
           : 'NILAI RAPOT AKHIR (ASLI UPLOAD)',
         isTp80Absen20
-          ? 'Rata2 TP x 60% + SAS x 40% (bulat 0-100)'
+          ? `Rata2 TP x 60% + SAS x 40% (Maks ${config.maxNilaiRapot}, bulat)`
           : `Batas ${config.minNilaiRapot}-${config.maxNilaiRapot} (bulat tanpa desimal)`,
         String(
           fmtInt(

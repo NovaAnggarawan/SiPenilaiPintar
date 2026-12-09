@@ -223,7 +223,8 @@ function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
     db.formulaConfig.maxNilaiDiBawahBatas === undefined ||
     db.formulaConfig.maxNilaiPraktekFormatif === undefined ||
     db.formulaConfig.minNilaiRapot === undefined ||
-    db.formulaConfig.maxNilaiRapot === undefined
+    db.formulaConfig.maxNilaiRapot === undefined ||
+    db.formulaConfig.modePembatasanRapotMaks === undefined
   ) {
     const prev = { ...(db.formulaConfig || {}) } as Partial<FormulaConfig>;
     if (prev.minNilaiNaikRendah === undefined && prev.nilaiMaksimalKosong === 70) {

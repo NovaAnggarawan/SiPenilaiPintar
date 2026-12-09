@@ -493,7 +493,7 @@ export function LedgerDashboardView({
             ) : isTp80Absen20 ? (
               <>
                 <span className="font-semibold text-sky-800">Versi 5 (80% Asli TP + 20% Nilai Absen):</span>{' '}
-                Setiap nilai asli TP (Praktek &amp; Formatif) × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS asli × 40%).
+                Setiap nilai asli TP (Praktek &amp; Formatif) × 80% + Nilai Absen × 20%, lalu Nilai Rapot = (Rata2 TP keseluruhan × 60%) + (Nilai SAS asli × 40%), dibatasi maksimal {formulaConfig.maxNilaiRapot} (jika ada siswa melebihi, Formatif 1 kelas diturunkan adil).
               </>
             ) : (
               <>
@@ -501,6 +501,31 @@ export function LedgerDashboardView({
                 Seluruh nilai Praktek, Formatif, Rata2 TP, SAS, Rapot, dan Ketercapaian dihitung murni dari nilai upload tanpa pembobotan kehadiran.
               </>
             )}
+            {(() => {
+              if (isRaw) return null;
+              const adjustedClasses = Array.from(
+                new Set(
+                  filteredReports
+                    .filter((item) => {
+                      const d = isWeighted
+                        ? item.formatifCapDropV1
+                        : isAutoRank
+                        ? item.formatifCapDropV3
+                        : isRawWeighted
+                        ? item.formatifCapDropV4
+                        : item.formatifCapDropV5;
+                      return d > 0;
+                    })
+                    .map((item) => item.kelas)
+                )
+              ).sort();
+              if (adjustedClasses.length === 0) return null;
+              return (
+                <span className="ml-2 font-medium text-amber-800">
+                  · Penyesuaian batas maks {formulaConfig.maxNilaiRapot} aktif serentak di kelas: {adjustedClasses.join(', ')}.
+                </span>
+              );
+            })()}
           </span>
           <span className="text-[11px] font-mono-num text-slate-500">
             Menampilkan {filteredReports.length} siswa
@@ -988,7 +1013,22 @@ export function LedgerDashboardView({
                             </td>
                             <td
                               className={`px-2 py-2 text-right font-mono-num text-slate-700 border-r border-slate-100 ${tp.altBg}`}
-                              title={`Upload asli: ${tp.fRaw} · V1: ${tp.fHadir} · V3: ${tp.fAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.fRawW} · V5 (80/20): ${tp.fV5}`}
+                              title={`Upload asli: ${tp.fRaw} · V1: ${tp.fHadir} · V3: ${tp.fAuto} · V4 (${r.persentaseBobotKehadiran}%): ${tp.fRawW} · V5 (80/20): ${tp.fV5}${
+                                (() => {
+                                  const activeDrop = isWeighted
+                                    ? r.formatifCapDropV1
+                                    : isAutoRank
+                                    ? r.formatifCapDropV3
+                                    : isRawWeighted
+                                    ? r.formatifCapDropV4
+                                    : isTp80Absen20
+                                    ? r.formatifCapDropV5
+                                    : 0;
+                                  return activeDrop > 0
+                                    ? ` · Penyesuaian batas maks 1 kelas: -${activeDrop} total poin Formatif`
+                                    : '';
+                                })()
+                              }`}
                             >
                               {isEditing ? (
                                 <input

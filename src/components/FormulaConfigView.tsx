@@ -5,7 +5,7 @@ import type {
   FormulaConfig,
 } from '../types/grading';
 import {
-  computeStudentReport,
+  computeAllStudentReports,
   DEFAULT_FORMULA_CONFIG,
   normalizeFormulaConfig,
   resolveEffectiveFormulaForClass,
@@ -43,91 +43,82 @@ export function FormulaConfigView({
       : resolveEffectiveFormulaForClass(normalizedDraft, simClass);
 
   // Simulasi bukti dengan nilai akademik SAMA (85) tetapi kehadiran berbeda
-  const sampleFull = computeStudentReport(
-    {
-      id: 'sim-1',
-      nis: '001',
-      nisn: '001',
-      nama: 'Siswa Hadir Penuh (100% Hadir)',
-      kelas: simClass === '__GLOBAL__' ? 'Simulasi' : simClass,
-      jenisKelamin: 'P',
-      totalKehadiran: simConfig.hariEfektif,
-      sakit: 0,
-      izin: 0,
-      alpa: 0,
-      attendanceSource: 'Simulasi',
-      lastAttendanceSync: '',
-      tp1Praktek: 85,
-      tp1Formatif: 85,
-      tp2Praktek: 85,
-      tp2Formatif: 85,
-      tp3Praktek: 85,
-      tp3Formatif: 85,
-      tp4Praktek: 85,
-      tp4Formatif: 85,
-      nilaiSas: 85,
-      uploadedAt: null,
-    },
-    normalizedDraft,
-    0
-  );
-
-  const sampleIzinSakit = computeStudentReport(
-    {
-      id: 'sim-2',
-      nis: '002',
-      nisn: '002',
-      nama: 'Siswa Sakit & Izin (0 Alpa)',
-      kelas: simClass === '__GLOBAL__' ? 'Simulasi' : simClass,
-      jenisKelamin: 'L',
-      totalKehadiran: Math.max(0, simConfig.hariEfektif - 5),
-      sakit: 3,
-      izin: 2,
-      alpa: 0,
-      attendanceSource: 'Simulasi',
-      lastAttendanceSync: '',
-      tp1Praktek: 85,
-      tp1Formatif: 85,
-      tp2Praktek: 85,
-      tp2Formatif: 85,
-      tp3Praktek: 85,
-      tp3Formatif: 85,
-      tp4Praktek: 85,
-      tp4Formatif: 85,
-      nilaiSas: 85,
-      uploadedAt: null,
-    },
-    normalizedDraft,
-    1
-  );
-
-  const sampleAlpa = computeStudentReport(
-    {
-      id: 'sim-3',
-      nis: '003',
-      nisn: '003',
-      nama: 'Siswa Ada Alpa (S:2 I:4 A:12)',
-      kelas: simClass === '__GLOBAL__' ? 'Simulasi' : simClass,
-      jenisKelamin: 'L',
-      totalKehadiran: Math.max(0, simConfig.hariEfektif - 18),
-      sakit: 2,
-      izin: 4,
-      alpa: 12,
-      attendanceSource: 'Simulasi',
-      lastAttendanceSync: '',
-      tp1Praktek: 85,
-      tp1Formatif: 85,
-      tp2Praktek: 85,
-      tp2Formatif: 85,
-      tp3Praktek: 85,
-      tp3Formatif: 85,
-      tp4Praktek: 85,
-      tp4Formatif: 85,
-      nilaiSas: 85,
-      uploadedAt: null,
-    },
-    normalizedDraft,
-    2
+  const [sampleFull, sampleIzinSakit, sampleAlpa] = computeAllStudentReports(
+    [
+      {
+        id: 'sim-1',
+        nis: '001',
+        nisn: '001',
+        nama: 'Siswa Hadir Penuh (100% Hadir)',
+        kelas: simClass === '__GLOBAL__' ? 'Simulasi' : simClass,
+        jenisKelamin: 'P',
+        totalKehadiran: simConfig.hariEfektif,
+        sakit: 0,
+        izin: 0,
+        alpa: 0,
+        attendanceSource: 'Simulasi',
+        lastAttendanceSync: '',
+        tp1Praktek: 85,
+        tp1Formatif: 85,
+        tp2Praktek: 85,
+        tp2Formatif: 85,
+        tp3Praktek: 85,
+        tp3Formatif: 85,
+        tp4Praktek: 85,
+        tp4Formatif: 85,
+        nilaiSas: 85,
+        uploadedAt: null,
+      },
+      {
+        id: 'sim-2',
+        nis: '002',
+        nisn: '002',
+        nama: 'Siswa Sakit & Izin (0 Alpa)',
+        kelas: simClass === '__GLOBAL__' ? 'Simulasi' : simClass,
+        jenisKelamin: 'L',
+        totalKehadiran: Math.max(0, simConfig.hariEfektif - 5),
+        sakit: 3,
+        izin: 2,
+        alpa: 0,
+        attendanceSource: 'Simulasi',
+        lastAttendanceSync: '',
+        tp1Praktek: 85,
+        tp1Formatif: 85,
+        tp2Praktek: 85,
+        tp2Formatif: 85,
+        tp3Praktek: 85,
+        tp3Formatif: 85,
+        tp4Praktek: 85,
+        tp4Formatif: 85,
+        nilaiSas: 85,
+        uploadedAt: null,
+      },
+      {
+        id: 'sim-3',
+        nis: '003',
+        nisn: '003',
+        nama: 'Siswa Ada Alpa (S:2 I:4 A:12)',
+        kelas: simClass === '__GLOBAL__' ? 'Simulasi' : simClass,
+        jenisKelamin: 'L',
+        totalKehadiran: Math.max(0, simConfig.hariEfektif - 18),
+        sakit: 2,
+        izin: 4,
+        alpa: 12,
+        attendanceSource: 'Simulasi',
+        lastAttendanceSync: '',
+        tp1Praktek: 85,
+        tp1Formatif: 85,
+        tp2Praktek: 85,
+        tp2Formatif: 85,
+        tp3Praktek: 85,
+        tp3Formatif: 85,
+        tp4Praktek: 85,
+        tp4Formatif: 85,
+        nilaiSas: 85,
+        uploadedAt: null,
+      },
+    ],
+    normalizedDraft
   );
 
   function syncBoundsOnBlur() {
@@ -262,7 +253,11 @@ export function FormulaConfigView({
             2) Penyesuaian Praktek &amp; Formatif: 0/Kosong → {normalizedDraft.nilaiMinimalKosongNol}–{normalizedDraft.nilaiMaksimalKosong} · &lt;{normalizedDraft.batasNilaiRendah} → naik {normalizedDraft.minNilaiNaikRendah}–{normalizedDraft.maxNilaiDiBawahBatas} · {normalizedDraft.batasNilaiRendah}–{normalizedDraft.batasNilaiBawah - 1} → maks {normalizedDraft.maxNilaiDiBawahBatas} · {normalizedDraft.batasNilaiBawah}–{normalizedDraft.maxNilaiPraktekFormatif - 1} → ({normalizedDraft.bobotKehadiranKomponen}% Hadir + {normalizedDraft.bobotNilaiAsliKomponen}% Asli) · ≥{normalizedDraft.maxNilaiPraktekFormatif} → maks {normalizedDraft.maxNilaiPraktekFormatif}
           </p>
           <p>
-            3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (Bulat)
+            3) Nilai Rapot = (Rata2 Keseluruhan TP × {normalizedDraft.bobotTP}%) + (Nilai SAS × {normalizedDraft.bobotSAS}%) → Dibatasi Min {normalizedDraft.minNilaiRapot} – Maks {normalizedDraft.maxNilaiRapot} (jika &gt; {normalizedDraft.maxNilaiRapot}, Formatif diturunkan{' '}
+            {normalizedDraft.modePembatasanRapotMaks === 'even_formatif'
+              ? 'merata di semua TP'
+              : 'dari nilai Formatif tertinggi'}
+            {' '}untuk seluruh siswa 1 kelas agar adil)
           </p>
           <p>
             4) Ketercapaian TP (R / T) = (Rata2 TP_i + Nilai SAS) ÷ 2
@@ -618,7 +613,7 @@ export function FormulaConfigView({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                   Nilai Rapot Minimal
@@ -656,6 +651,27 @@ export function FormulaConfigView({
                   onBlur={syncBoundsOnBlur}
                   className="w-full px-3 py-2 text-sm font-mono-num border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Jika Rapot &gt; Maksimal
+                </label>
+                <select
+                  value={draft.modePembatasanRapotMaks ?? 'highest_formatif'}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      modePembatasanRapotMaks:
+                        e.target.value === 'even_formatif'
+                          ? 'even_formatif'
+                          : 'highest_formatif',
+                    })
+                  }
+                  className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  <option value="highest_formatif">Kurangi Formatif Tertinggi</option>
+                  <option value="even_formatif">Kurangi Formatif Merata Semua TP</option>
+                </select>
               </div>
             </div>
           </div>
