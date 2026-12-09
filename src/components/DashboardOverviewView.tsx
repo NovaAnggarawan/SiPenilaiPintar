@@ -420,7 +420,7 @@ export function DashboardOverviewView({
           <p className="text-xs text-slate-500 mt-1.5 font-mono-num">
             {isWeighted ? (
               <>
-                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→{formulaConfig.maxNilaiPraktekFormatif}{' '}
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · 0→{formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiRendah}→{formulaConfig.minNilaiNaikRendah}–{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→{formulaConfig.maxNilaiPraktekFormatif}{' '}
               </>
             ) : isAutoRank ? (
               <>

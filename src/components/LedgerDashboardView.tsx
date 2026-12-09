@@ -458,7 +458,7 @@ export function LedgerDashboardView({
             {isWeighted ? (
               <>
                 <span className="font-semibold text-teal-800">Versi 1 (Pembobotan Kehadiran):</span>{' '}
-                Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah} maks {formulaConfig.maxNilaiDiBawahBatas} · 79–91 ({formulaConfig.bobotKehadiranKomponen}% Hadir + {formulaConfig.bobotNilaiAsliKomponen}% Asli) · ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif}.
+                0/Kosong {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiRendah} naik {formulaConfig.minNilaiNaikRendah}–{formulaConfig.maxNilaiDiBawahBatas} · {formulaConfig.batasNilaiRendah}–{formulaConfig.batasNilaiBawah - 1} maks {formulaConfig.maxNilaiDiBawahBatas} · {formulaConfig.batasNilaiBawah}–{formulaConfig.maxNilaiPraktekFormatif - 1} ({formulaConfig.bobotKehadiranKomponen}% Hadir + {formulaConfig.bobotNilaiAsliKomponen}% Asli) · ≥{formulaConfig.maxNilaiPraktekFormatif} maks {formulaConfig.maxNilaiPraktekFormatif}.
               </>
             ) : isAutoRank ? (
               <>

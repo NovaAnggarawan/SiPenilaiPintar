@@ -12,7 +12,9 @@ export const DEFAULT_FORMULA_CONFIG: FormulaConfig = {
   bobotTP: 60,
   bobotSAS: 40,
   nilaiMinimalKosongNol: 40,
-  nilaiMaksimalKosong: 70,
+  nilaiMaksimalKosong: 60,
+  batasNilaiRendah: 60,
+  minNilaiNaikRendah: 70,
   batasNilaiBawah: 79,
   maxNilaiDiBawahBatas: 78,
   maxNilaiPraktekFormatif: 92,
@@ -68,10 +70,10 @@ export function normalizeFormulaConfig(
   );
 
   const maxKosongRaw = Number(
-    incoming.nilaiMaksimalKosong ?? base.nilaiMaksimalKosong ?? 70
+    incoming.nilaiMaksimalKosong ?? base.nilaiMaksimalKosong ?? 60
   );
   const nilaiMaksimalKosong = clamp(
-    Number.isFinite(maxKosongRaw) ? Math.round(maxKosongRaw) : 70,
+    Number.isFinite(maxKosongRaw) ? Math.round(maxKosongRaw) : 60,
     nilaiMinimalKosongNol,
     90
   );
@@ -92,6 +94,24 @@ export function normalizeFormulaConfig(
     Number.isFinite(maxDiBawahRaw) ? Math.round(maxDiBawahRaw) : 78,
     nilaiMinimalKosongNol,
     95
+  );
+
+  const batasRendahRaw = Number(
+    incoming.batasNilaiRendah ?? base.batasNilaiRendah ?? 60
+  );
+  const batasNilaiRendah = clamp(
+    Number.isFinite(batasRendahRaw) ? Math.round(batasRendahRaw) : 60,
+    nilaiMinimalKosongNol,
+    batasNilaiBawah
+  );
+
+  const minNaikRendahRaw = Number(
+    incoming.minNilaiNaikRendah ?? base.minNilaiNaikRendah ?? 70
+  );
+  const minNilaiNaikRendah = clamp(
+    Number.isFinite(minNaikRendahRaw) ? Math.round(minNaikRendahRaw) : 70,
+    nilaiMinimalKosongNol,
+    maxNilaiDiBawahBatas
   );
 
   const maxPfRaw = Number(
@@ -181,6 +201,8 @@ export function normalizeFormulaConfig(
     bobotSAS: clamp(Number.isFinite(bobotSasRaw) ? Math.round(bobotSasRaw) : 40, 0, 100),
     nilaiMinimalKosongNol,
     nilaiMaksimalKosong,
+    batasNilaiRendah,
+    minNilaiNaikRendah,
     batasNilaiBawah,
     maxNilaiDiBawahBatas,
     maxNilaiPraktekFormatif,
@@ -305,10 +327,11 @@ export function calcAttendanceScoreRaw(
 
 /**
  * Aturan penyesuaian Praktek & Formatif berdasarkan nilai asli & kondisi kehadiran:
- * 1) Jika kosong / 0 -> min 40 .. max 70 sesuai kondisi kehadiran.
- * 2) Jika sudah terisi di bawah 79 (1..78) -> dinaikkan menjadi max 78 sesuai kondisi kehadiran.
- * 3) Jika sudah terisi >= 92 -> diturunkan menjadi max 92 sesuai kondisi kehadiran.
- * 4) Jika sudah terisi 79..91 -> (Nilai Kehadiran × 30%) + (Nilai Asli × 70%), maksimal 92.
+ * 1) Jika kosong / 0 -> min 40 .. max 60 sesuai kondisi kehadiran.
+ * 2) Jika sudah terisi di bawah 60 (1..59) -> dinaikkan menjadi 70 ke atas (70..78) sesuai kondisi kehadiran.
+ * 3) Jika sudah terisi 60..78 (< 79) -> dinaikkan dari max(70, nilai) menjadi max 78 sesuai kondisi kehadiran.
+ * 4) Jika sudah terisi >= 92 -> diturunkan menjadi max 92 sesuai kondisi kehadiran.
+ * 5) Jika sudah terisi 79..91 -> (Nilai Kehadiran × 30%) + (Nilai Asli × 70%), maksimal 92.
  */
 export function adjustPraktekOrFormatifWithAttendance(
   rawScore: number | null | undefined,
@@ -317,6 +340,8 @@ export function adjustPraktekOrFormatifWithAttendance(
     FormulaConfig,
     | 'nilaiMinimalKosongNol'
     | 'nilaiMaksimalKosong'
+    | 'batasNilaiRendah'
+    | 'minNilaiNaikRendah'
     | 'batasNilaiBawah'
     | 'maxNilaiDiBawahBatas'
     | 'maxNilaiPraktekFormatif'
@@ -327,7 +352,9 @@ export function adjustPraktekOrFormatifWithAttendance(
 ): { rawStored: number; adjusted: number } {
   const rawStored = resolveRawUploadedScore(rawScore);
   const minKosong = config.nilaiMinimalKosongNol ?? 40;
-  const maxKosong = config.nilaiMaksimalKosong ?? 70;
+  const maxKosong = config.nilaiMaksimalKosong ?? 60;
+  const batasRendah = config.batasNilaiRendah ?? 60;
+  const minNaikRendah = config.minNilaiNaikRendah ?? 70;
   const batasBawah = config.batasNilaiBawah ?? 79;
   const maxBawah = config.maxNilaiDiBawahBatas ?? 78;
   const maxAtas = config.maxNilaiPraktekFormatif ?? 92;
@@ -341,7 +368,7 @@ export function adjustPraktekOrFormatifWithAttendance(
   const wHad = config.bobotKehadiranKomponen / totalCompWeight;
   const wAsl = config.bobotNilaiAsliKomponen / totalCompWeight;
 
-  // 1. Nilai kosong / 0 -> min 40, max 70 sesuai kehadiran
+  // 1. Nilai kosong / 0 -> mulai dari 40..60 sesuai jumlah kehadiran
   if (rawStored <= 0) {
     const adjusted = Math.round(minKosong + (maxKosong - minKosong) * attendanceRatio);
     return {
@@ -350,9 +377,19 @@ export function adjustPraktekOrFormatifWithAttendance(
     };
   }
 
-  // 2. Sudah terisi di bawah 79 -> dinaikkan menjadi max 78 sesuai kehadiran
+  // 2. Sudah terisi di bawah 60 (1..59) -> dinaikkan menjadi 70 ke atas (70..78) sesuai kehadiran
+  if (rawStored < batasRendah) {
+    const lowFloor = clamp(minNaikRendah, minKosong, maxBawah);
+    const adjusted = Math.round(lowFloor + (maxBawah - lowFloor) * attendanceRatio);
+    return {
+      rawStored,
+      adjusted: clamp(adjusted, lowFloor, maxBawah),
+    };
+  }
+
+  // 3. Sudah terisi 60..78 (< 79) -> dinaikkan menjadi max 78 sesuai kehadiran
   if (rawStored < batasBawah) {
-    const floorVal = clamp(rawStored, minKosong, maxBawah);
+    const floorVal = clamp(Math.max(minNaikRendah, rawStored), minKosong, maxBawah);
     const adjusted = Math.round(floorVal + (maxBawah - floorVal) * attendanceRatio);
     return {
       rawStored,
@@ -360,7 +397,7 @@ export function adjustPraktekOrFormatifWithAttendance(
     };
   }
 
-  // 3. Nilai >= 92 -> diturunkan menjadi max 92 sesuai kondisi kehadiran
+  // 4. Nilai >= 92 -> diturunkan menjadi max 92 sesuai kondisi kehadiran
   if (rawStored >= maxAtas) {
     const hadirScaledToCap = attendanceRatio * maxAtas;
     const adjusted = Math.round(hadirScaledToCap * wHad + maxAtas * wAsl);
@@ -370,7 +407,7 @@ export function adjustPraktekOrFormatifWithAttendance(
     };
   }
 
-  // 4. Nilai 79..91 -> (Nilai Kehadiran × 30%) + (Nilai Asli × 70%), maksimal 92
+  // 5. Nilai 79..91 -> (Nilai Kehadiran × 30%) + (Nilai Asli × 70%), maksimal 92
   const blended = Math.round(nilaiKehadiranRaw * wHad + rawStored * wAsl);
   return {
     rawStored,
@@ -389,6 +426,8 @@ export function calcTpAvgWithAttendance(
     FormulaConfig,
     | 'nilaiMinimalKosongNol'
     | 'nilaiMaksimalKosong'
+    | 'batasNilaiRendah'
+    | 'minNilaiNaikRendah'
     | 'batasNilaiBawah'
     | 'maxNilaiDiBawahBatas'
     | 'maxNilaiPraktekFormatif'

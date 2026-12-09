@@ -217,13 +217,18 @@ function migrateLegacyGradeEntries(db: SchoolDatabaseSchema): boolean {
     db.formulaConfig.bobotHadir === undefined ||
     db.formulaConfig.nilaiMinimalKosongNol === undefined ||
     db.formulaConfig.nilaiMaksimalKosong === undefined ||
+    db.formulaConfig.batasNilaiRendah === undefined ||
+    db.formulaConfig.minNilaiNaikRendah === undefined ||
     db.formulaConfig.batasNilaiBawah === undefined ||
     db.formulaConfig.maxNilaiDiBawahBatas === undefined ||
     db.formulaConfig.maxNilaiPraktekFormatif === undefined ||
     db.formulaConfig.minNilaiRapot === undefined ||
     db.formulaConfig.maxNilaiRapot === undefined
   ) {
-    const prev = (db.formulaConfig || {}) as Partial<FormulaConfig>;
+    const prev = { ...(db.formulaConfig || {}) } as Partial<FormulaConfig>;
+    if (prev.minNilaiNaikRendah === undefined && prev.nilaiMaksimalKosong === 70) {
+      prev.nilaiMaksimalKosong = 60;
+    }
     db.formulaConfig = normalizeFormulaConfig(prev, DEFAULT_FORMULA_CONFIG);
     migrated = true;
   }

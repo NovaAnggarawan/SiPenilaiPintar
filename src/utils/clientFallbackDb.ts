@@ -82,14 +82,20 @@ function loadLocalDb(): SchoolDatabaseSchema {
           parsed.formulaConfig.bobotNilaiAsliKomponen === undefined ||
           parsed.formulaConfig.bobotHadir === undefined ||
           parsed.formulaConfig.nilaiMaksimalKosong === undefined ||
+          parsed.formulaConfig.batasNilaiRendah === undefined ||
+          parsed.formulaConfig.minNilaiNaikRendah === undefined ||
           parsed.formulaConfig.batasNilaiBawah === undefined ||
           parsed.formulaConfig.maxNilaiDiBawahBatas === undefined ||
           parsed.formulaConfig.maxNilaiPraktekFormatif === undefined ||
           parsed.formulaConfig.minNilaiRapot === undefined ||
           parsed.formulaConfig.maxNilaiRapot === undefined
         ) {
+          const prevCfg = { ...parsed.formulaConfig } as Partial<FormulaConfig>;
+          if (prevCfg.minNilaiNaikRendah === undefined && prevCfg.nilaiMaksimalKosong === 70) {
+            prevCfg.nilaiMaksimalKosong = 60;
+          }
           parsed.formulaConfig = normalizeFormulaConfig(
-            parsed.formulaConfig,
+            prevCfg,
             DEFAULT_FORMULA_CONFIG
           );
           saveLocalDb(parsed);

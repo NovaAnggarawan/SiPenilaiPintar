@@ -488,7 +488,7 @@ export function GradeUploadView({
                 Pratinjau Konversi Otomatis · {fileName}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5 font-mono-num">
-                {parsedRows.length} siswa siap diproses · Kosong/0 = {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiBawah}→maks {formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→maks {formulaConfig.maxNilaiPraktekFormatif} · TP {formulaConfig.bobotTP}% &amp; SAS {formulaConfig.bobotSAS}%
+                {parsedRows.length} siswa siap diproses · 0/Kosong = {formulaConfig.nilaiMinimalKosongNol}–{formulaConfig.nilaiMaksimalKosong} · &lt;{formulaConfig.batasNilaiRendah}→{formulaConfig.minNilaiNaikRendah}–{formulaConfig.maxNilaiDiBawahBatas} · ≥{formulaConfig.maxNilaiPraktekFormatif}→maks {formulaConfig.maxNilaiPraktekFormatif} · TP {formulaConfig.bobotTP}% &amp; SAS {formulaConfig.bobotSAS}%
               </p>
             </div>
             <div className="flex items-center gap-3">
