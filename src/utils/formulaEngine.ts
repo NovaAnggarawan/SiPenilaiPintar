@@ -508,6 +508,14 @@ export function computeStudentReport(
   );
   const nilaiKehadiran = Math.round(nilaiKehadiranRaw);
 
+  const weightedAttendanceSum =
+    totalKehadiranClamped * safeConfig.bobotHadir +
+    Math.max(0, student.sakit) * safeConfig.bobotSakit +
+    Math.max(0, student.izin) * safeConfig.bobotIzin +
+    Math.max(0, student.alpa) * safeConfig.bobotAlpa;
+  const bobotKehadiranRasio = clamp(weightedAttendanceSum / Math.max(1, hariEfektif), 0, 1);
+  const persentaseBobotKehadiran = Math.round(bobotKehadiranRasio * 100);
+
   const minVal = safeConfig.nilaiMinimalKosongNol;
   const sasResolved = resolveMin40(student.nilaiSas, minVal);
 
@@ -642,6 +650,38 @@ export function computeStudentReport(
     sasAutoBase
   );
 
+  // Versi 4: Nilai semuanya asli (tanpa isi otomatis kosong/0 dan tanpa batas 78/92),
+  // setiap TP (Praktek dan Formatif) dikalikan bobot kehadirannya, lainnya tetap sama.
+  const mulAtt = (rawVal: number) => clamp(Math.round(rawVal * bobotKehadiranRasio), 0, 100);
+  const p1RawW = mulAtt(t1.praktekResolved);
+  const f1RawW = mulAtt(t1.formatifResolved);
+  const p2RawW = mulAtt(t2.praktekResolved);
+  const f2RawW = mulAtt(t2.formatifResolved);
+  const p3RawW = mulAtt(t3.praktekResolved);
+  const f3RawW = mulAtt(t3.formatifResolved);
+  const p4RawW = mulAtt(t4.praktekResolved);
+  const f4RawW = mulAtt(t4.formatifResolved);
+
+  const tp1RawW = Math.round((p1RawW + f1RawW) / 2);
+  const tp2RawW = Math.round((p2RawW + f2RawW) / 2);
+  const tp3RawW = Math.round((p3RawW + f3RawW) / 2);
+  const tp4RawW = Math.round((p4RawW + f4RawW) / 2);
+  const rataTpRawW = Math.round((tp1RawW + tp2RawW + tp3RawW + tp4RawW) / 4);
+  const nilaiSasRawW = nilaiSasAsli;
+  const kontribusiTpRawW = Math.round(rataTpRawW * wTP);
+  const kontribusiSasRawW = Math.round(nilaiSasRawW * wSAS);
+  const rapotRawWUnclamped = Math.round(rataTpRawW * wTP + nilaiSasRawW * wSAS);
+  const rapotRawW = Math.round(
+    clamp(rapotRawWUnclamped, safeConfig.minNilaiRapot, safeConfig.maxNilaiRapot)
+  );
+  const ketercapaianTpRawW = computeTpAchievement(
+    tp1RawW,
+    tp2RawW,
+    tp3RawW,
+    tp4RawW,
+    nilaiSasRawW
+  );
+
   return {
     ...student,
     tp1Praktek: t1.praktekResolved,
@@ -658,6 +698,8 @@ export function computeStudentReport(
     hasClassOverride: hasOverride,
     rasioKehadiran,
     persentaseKehadiran,
+    bobotKehadiranRasio,
+    persentaseBobotKehadiran,
     nilaiKehadiran,
     tp1PraktekHadir: t1.praktekHadir,
     tp1FormatifHadir: t1.formatifHadir,
@@ -714,6 +756,26 @@ export function computeStudentReport(
     nilaiRapotAuto: rapotAutoBase,
     selisihAuto: rapotAutoBase - nilaiRapotAsli,
     ketercapaianTpAuto: ketercapaianTpAutoBase,
+    tp1PraktekRawWeighted: p1RawW,
+    tp1FormatifRawWeighted: f1RawW,
+    tp2PraktekRawWeighted: p2RawW,
+    tp2FormatifRawWeighted: f2RawW,
+    tp3PraktekRawWeighted: p3RawW,
+    tp3FormatifRawWeighted: f3RawW,
+    tp4PraktekRawWeighted: p4RawW,
+    tp4FormatifRawWeighted: f4RawW,
+    tp1RawWeighted: tp1RawW,
+    tp2RawWeighted: tp2RawW,
+    tp3RawWeighted: tp3RawW,
+    tp4RawWeighted: tp4RawW,
+    rataRataTpRawWeighted: rataTpRawW,
+    nilaiSasRawWeighted: nilaiSasRawW,
+    kontribusiTpRawWeighted: kontribusiTpRawW,
+    kontribusiSasRawWeighted: kontribusiSasRawW,
+    nilaiRapotRawWeightedSebelumClamp: rapotRawWUnclamped,
+    nilaiRapotRawWeighted: rapotRawW,
+    selisihRawWeighted: rapotRawW - nilaiRapotAsli,
+    ketercapaianTpRawWeighted: ketercapaianTpRawW,
     tierLabel,
     kategoriKehadiran,
     ketercapaianTp,

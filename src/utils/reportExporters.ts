@@ -30,6 +30,7 @@ export function exportToExcel(
 ) {
   const isWeighted = version === 'weighted';
   const isAutoRank = version === 'attendance_rank';
+  const isRawWeighted = version === 'raw_weighted';
   const { schoolMeta } = config;
   const kelasLabel = kelasFilter === 'ALL' ? 'Semua Kelas' : kelasFilter;
 
@@ -39,6 +40,8 @@ export function exportToExcel(
         ? 'LAPORAN PENYESUAIAN NILAI RAPOT SISWA BERBASIS KEHADIRAN (VERSI 1)'
         : isAutoRank
         ? 'LAPORAN NILAI RAPOT OTOMATIS BERBASIS KEHADIRAN — 100% TERTINGGI (VERSI 3)'
+        : isRawWeighted
+        ? 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI TP DIKALIKAN BOBOT KEHADIRAN (VERSI 4)'
         : 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI UPLOAD TANPA PEMBOBOTAN KEHADIRAN (VERSI 2)',
     ],
     [
@@ -49,6 +52,8 @@ export function exportToExcel(
         ? `Formula: Kehadiran = (((H*${config.bobotHadir})+(S*${config.bobotSakit})+(I*${config.bobotIzin})+(A*${config.bobotAlpa}))/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir + ${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`
         : isAutoRank
         ? `Mode Otomatis Kehadiran (Versi 3): Siswa kehadiran 100% lebih tinggi dari siswa <=99%, nilai SAS tetap asli (${config.bobotTP}% TP + ${config.bobotSAS}% SAS, Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
+        : isRawWeighted
+        ? `Mode Asli x Bobot Kehadiran (Versi 4): Semua nilai tetap asli (tanpa auto-isi 0), Prk & Frm tiap TP x Bobot Kehadiran ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}), SAS asli, Rapot = ${config.bobotTP}% TP + ${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
         : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ketercapaian = (Rata2 TP+SAS)/2`,
     ],
     [],
@@ -73,9 +78,21 @@ export function exportToExcel(
       '',
       '',
       'RATA2 TP',
-      isWeighted ? 'TP x HADIR' : isAutoRank ? 'RATA2 TP (AUTO)' : 'RATA2 TP (ASLI)',
+      isWeighted
+        ? 'TP x HADIR'
+        : isAutoRank
+        ? 'RATA2 TP (AUTO)'
+        : isRawWeighted
+        ? 'TP ASLI x HADIR'
+        : 'RATA2 TP (ASLI)',
       'NILAI SAS',
-      isWeighted ? 'NILAI RAPOT' : isAutoRank ? 'NILAI RAPOT (AUTO)' : 'NILAI RAPOT (ASLI)',
+      isWeighted
+        ? 'NILAI RAPOT'
+        : isAutoRank
+        ? 'NILAI RAPOT (AUTO)'
+        : isRawWeighted
+        ? 'NILAI RAPOT (V4)'
+        : 'NILAI RAPOT (ASLI)',
       'TINGKAT KETERCAPAIAN TP (R & T)',
       '',
       '',
@@ -121,8 +138,16 @@ export function exportToExcel(
       ? r.ketercapaianTp
       : isAutoRank
       ? r.ketercapaianTpAuto
+      : isRawWeighted
+      ? r.ketercapaianTpRawWeighted
       : r.ketercapaianTpAsli;
-    const diff = isWeighted ? r.selisihKonversi : isAutoRank ? r.selisihAuto : 0;
+    const diff = isWeighted
+      ? r.selisihKonversi
+      : isAutoRank
+      ? r.selisihAuto
+      : isRawWeighted
+      ? r.selisihRawWeighted
+      : 0;
     return [
       idx + 1,
       r.nis,
@@ -131,22 +156,148 @@ export function exportToExcel(
       r.kelas,
       r.jenisKelamin,
       `${r.totalKehadiran}/${r.effectiveHariEfektif} (${r.persentaseKehadiran}%)`,
-      fmtInt(isWeighted ? r.tp1PraktekHadir : isAutoRank ? r.tp1PraktekAuto : r.tp1Praktek),
-      fmtInt(isWeighted ? r.tp1FormatifHadir : isAutoRank ? r.tp1FormatifAuto : r.tp1Formatif),
-      fmtInt(isWeighted ? r.tp1 : isAutoRank ? r.tp1Auto : r.tp1Pure),
-      fmtInt(isWeighted ? r.tp2PraktekHadir : isAutoRank ? r.tp2PraktekAuto : r.tp2Praktek),
-      fmtInt(isWeighted ? r.tp2FormatifHadir : isAutoRank ? r.tp2FormatifAuto : r.tp2Formatif),
-      fmtInt(isWeighted ? r.tp2 : isAutoRank ? r.tp2Auto : r.tp2Pure),
-      fmtInt(isWeighted ? r.tp3PraktekHadir : isAutoRank ? r.tp3PraktekAuto : r.tp3Praktek),
-      fmtInt(isWeighted ? r.tp3FormatifHadir : isAutoRank ? r.tp3FormatifAuto : r.tp3Formatif),
-      fmtInt(isWeighted ? r.tp3 : isAutoRank ? r.tp3Auto : r.tp3Pure),
-      fmtInt(isWeighted ? r.tp4PraktekHadir : isAutoRank ? r.tp4PraktekAuto : r.tp4Praktek),
-      fmtInt(isWeighted ? r.tp4FormatifHadir : isAutoRank ? r.tp4FormatifAuto : r.tp4Formatif),
-      fmtInt(isWeighted ? r.tp4 : isAutoRank ? r.tp4Auto : r.tp4Pure),
-      fmtInt(isWeighted ? r.rataRataTpRaw : isAutoRank ? r.rataRataTpAuto : r.rataRataTpPure),
-      fmtInt(isWeighted ? r.rataRataTp : isAutoRank ? r.rataRataTpAuto : r.rataRataTpPure),
-      fmtInt(isWeighted ? r.nilaiSas : isAutoRank ? r.nilaiSasAuto : r.nilaiSasAsli),
-      fmtInt(isWeighted ? r.nilaiRapot : isAutoRank ? r.nilaiRapotAuto : r.nilaiRapotAsli),
+      fmtInt(
+        isWeighted
+          ? r.tp1PraktekHadir
+          : isAutoRank
+          ? r.tp1PraktekAuto
+          : isRawWeighted
+          ? r.tp1PraktekRawWeighted
+          : r.tp1Praktek
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp1FormatifHadir
+          : isAutoRank
+          ? r.tp1FormatifAuto
+          : isRawWeighted
+          ? r.tp1FormatifRawWeighted
+          : r.tp1Formatif
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp1
+          : isAutoRank
+          ? r.tp1Auto
+          : isRawWeighted
+          ? r.tp1RawWeighted
+          : r.tp1Pure
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp2PraktekHadir
+          : isAutoRank
+          ? r.tp2PraktekAuto
+          : isRawWeighted
+          ? r.tp2PraktekRawWeighted
+          : r.tp2Praktek
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp2FormatifHadir
+          : isAutoRank
+          ? r.tp2FormatifAuto
+          : isRawWeighted
+          ? r.tp2FormatifRawWeighted
+          : r.tp2Formatif
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp2
+          : isAutoRank
+          ? r.tp2Auto
+          : isRawWeighted
+          ? r.tp2RawWeighted
+          : r.tp2Pure
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp3PraktekHadir
+          : isAutoRank
+          ? r.tp3PraktekAuto
+          : isRawWeighted
+          ? r.tp3PraktekRawWeighted
+          : r.tp3Praktek
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp3FormatifHadir
+          : isAutoRank
+          ? r.tp3FormatifAuto
+          : isRawWeighted
+          ? r.tp3FormatifRawWeighted
+          : r.tp3Formatif
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp3
+          : isAutoRank
+          ? r.tp3Auto
+          : isRawWeighted
+          ? r.tp3RawWeighted
+          : r.tp3Pure
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp4PraktekHadir
+          : isAutoRank
+          ? r.tp4PraktekAuto
+          : isRawWeighted
+          ? r.tp4PraktekRawWeighted
+          : r.tp4Praktek
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp4FormatifHadir
+          : isAutoRank
+          ? r.tp4FormatifAuto
+          : isRawWeighted
+          ? r.tp4FormatifRawWeighted
+          : r.tp4Formatif
+      ),
+      fmtInt(
+        isWeighted
+          ? r.tp4
+          : isAutoRank
+          ? r.tp4Auto
+          : isRawWeighted
+          ? r.tp4RawWeighted
+          : r.tp4Pure
+      ),
+      fmtInt(
+        isWeighted
+          ? r.rataRataTpRaw
+          : isAutoRank
+          ? r.rataRataTpAuto
+          : r.rataRataTpPure
+      ),
+      fmtInt(
+        isWeighted
+          ? r.rataRataTp
+          : isAutoRank
+          ? r.rataRataTpAuto
+          : isRawWeighted
+          ? r.rataRataTpRawWeighted
+          : r.rataRataTpPure
+      ),
+      fmtInt(
+        isWeighted
+          ? r.nilaiSas
+          : isAutoRank
+          ? r.nilaiSasAuto
+          : isRawWeighted
+          ? r.nilaiSasRawWeighted
+          : r.nilaiSasAsli
+      ),
+      fmtInt(
+        isWeighted
+          ? r.nilaiRapot
+          : isAutoRank
+          ? r.nilaiRapotAuto
+          : isRawWeighted
+          ? r.nilaiRapotRawWeighted
+          : r.nilaiRapotAsli
+      ),
       ket.statuses[0],
       ket.statuses[1],
       ket.statuses[2],
@@ -230,11 +381,43 @@ export function exportToExcel(
     r.alpa,
     `${r.persentaseKehadiran}%`,
     fmtInt(r.nilaiKehadiran),
-    fmtInt(isAutoRank ? r.rataRataTpAuto : isWeighted ? r.rataRataTp : r.rataRataTpPure),
-    fmtInt(isAutoRank ? r.kontribusiTpAuto : isWeighted ? r.kontribusiTP : r.kontribusiTpAsli),
-    fmtInt(isAutoRank ? r.kontribusiSasAuto : isWeighted ? r.kontribusiSAS : r.kontribusiSasAsli),
+    fmtInt(
+      isAutoRank
+        ? r.rataRataTpAuto
+        : isWeighted
+        ? r.rataRataTp
+        : isRawWeighted
+        ? r.rataRataTpRawWeighted
+        : r.rataRataTpPure
+    ),
+    fmtInt(
+      isAutoRank
+        ? r.kontribusiTpAuto
+        : isWeighted
+        ? r.kontribusiTP
+        : isRawWeighted
+        ? r.kontribusiTpRawWeighted
+        : r.kontribusiTpAsli
+    ),
+    fmtInt(
+      isAutoRank
+        ? r.kontribusiSasAuto
+        : isWeighted
+        ? r.kontribusiSAS
+        : isRawWeighted
+        ? r.kontribusiSasRawWeighted
+        : r.kontribusiSasAsli
+    ),
     fmtInt(r.nilaiRapotAsli),
-    fmtInt(isAutoRank ? r.nilaiRapotAuto : isWeighted ? r.nilaiRapot : r.nilaiRapotAsli),
+    fmtInt(
+      isAutoRank
+        ? r.nilaiRapotAuto
+        : isWeighted
+        ? r.nilaiRapot
+        : isRawWeighted
+        ? r.nilaiRapotRawWeighted
+        : r.nilaiRapotAsli
+    ),
   ]);
 
   const wsDetail = XLSX.utils.aoa_to_sheet([detailHeader, ...detailRows]);
@@ -265,6 +448,8 @@ export function exportToExcel(
     ? 'Pembobotan_Kehadiran'
     : isAutoRank
     ? 'Otomatis_Kehadiran_100'
+    : isRawWeighted
+    ? 'Asli_Bobot_Kehadiran'
     : 'Nilai_Asli_Upload';
   XLSX.writeFile(wb, `Laporan_Nilai_Rapot_${suffix}_${safeKelas}_${schoolMeta.semester}.xlsx`);
 }
@@ -277,6 +462,7 @@ export function exportToPdf(
 ) {
   const isWeighted = version === 'weighted';
   const isAutoRank = version === 'attendance_rank';
+  const isRawWeighted = version === 'raw_weighted';
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const { schoolMeta } = config;
   const kelasLabel = kelasFilter === 'ALL' ? 'Semua Kelas' : kelasFilter;
@@ -289,6 +475,8 @@ export function exportToPdf(
       ? 'LAPORAN PENYESUAIAN NILAI RAPOT BERBASIS KEHADIRAN (VERSI 1)'
       : isAutoRank
       ? 'LAPORAN NILAI RAPOT OTOMATIS KEHADIRAN — 100% TERTINGGI (VERSI 3)'
+      : isRawWeighted
+      ? 'LAPORAN NILAI RAPOT — NILAI ASLI TP DIKALIKAN BOBOT KEHADIRAN (VERSI 4)'
       : 'LAPORAN NILAI RAPOT SISWA — NILAI ASLI UPLOAD TANPA PEMBOBOTAN (VERSI 2)',
     10,
     12
@@ -310,6 +498,8 @@ export function exportToPdf(
       ? `Formula: Hadir = ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}*${config.maxNilaiKehadiran}) | Prk/Frm = ${config.bobotKehadiranKomponen}% Hadir+${config.bobotNilaiAsliKomponen}% Asli | Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`
       : isAutoRank
       ? `Mode Otomatis Kehadiran (Versi 3): Siswa kehadiran 100% lebih tinggi dari <=99%, nilai SAS tetap asli (${config.bobotTP}% TP+${config.bobotSAS}% SAS, Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot})`
+      : isRawWeighted
+      ? `Mode Asli x Bobot Kehadiran (Versi 4): Semua nilai asli, tiap Prk/Frm TP x Bobot Kehadiran ((H*${config.bobotHadir}+S*${config.bobotSakit}+I*${config.bobotIzin}+A*${config.bobotAlpa})/${config.hariEfektif}), SAS asli, Rapot = ${config.bobotTP}% TP+${config.bobotSAS}% SAS`
       : `Mode Nilai Asli Upload (Tanpa Pembobotan Kehadiran): Rapot = ${config.bobotTP}% Rata2 TP Asli + ${config.bobotSAS}% SAS Asli (Min ${config.minNilaiRapot}-Maks ${config.maxNilaiRapot}) | Ket = (TP+SAS)/2`,
     10,
     22.5
@@ -348,11 +538,22 @@ export function exportToPdf(
             ? 'NILAI PER TP 1-4 (PENYESUAIAN KEHADIRAN)'
             : isAutoRank
             ? 'NILAI PER TP 1-4 (OTOMATIS KEHADIRAN 100% TERTINGGI)'
+            : isRawWeighted
+            ? 'NILAI PER TP 1-4 (ASLI x BOBOT KEHADIRAN)'
             : 'NILAI PER TP 1-4 (NILAI ASLI UPLOAD)',
           colSpan: 12,
         },
         { content: 'RATA2 TP', rowSpan: 3 },
-        { content: isWeighted ? 'TPxHDR' : isAutoRank ? 'TP AUTO' : 'TP ASLI', rowSpan: 3 },
+        {
+          content: isWeighted
+            ? 'TPxHDR'
+            : isAutoRank
+            ? 'TP AUTO'
+            : isRawWeighted
+            ? 'TP V4'
+            : 'TP ASLI',
+          rowSpan: 3,
+        },
         { content: 'SAS', rowSpan: 3 },
         { content: 'RAPOT', rowSpan: 3 },
         { content: 'TINGKAT KETERCAPAIAN TP', colSpan: 4 },
@@ -374,6 +575,8 @@ export function exportToPdf(
         ? r.ketercapaianTp
         : isAutoRank
         ? r.ketercapaianTpAuto
+        : isRawWeighted
+        ? r.ketercapaianTpRawWeighted
         : r.ketercapaianTpAsli;
       return [
         idx + 1,
@@ -383,22 +586,148 @@ export function exportToPdf(
         r.kelas,
         r.jenisKelamin,
         `${r.totalKehadiran}/${r.effectiveHariEfektif} (${r.persentaseKehadiran}%)`,
-        fmtInt(isWeighted ? r.tp1PraktekHadir : isAutoRank ? r.tp1PraktekAuto : r.tp1Praktek),
-        fmtInt(isWeighted ? r.tp1FormatifHadir : isAutoRank ? r.tp1FormatifAuto : r.tp1Formatif),
-        fmtInt(isWeighted ? r.tp1 : isAutoRank ? r.tp1Auto : r.tp1Pure),
-        fmtInt(isWeighted ? r.tp2PraktekHadir : isAutoRank ? r.tp2PraktekAuto : r.tp2Praktek),
-        fmtInt(isWeighted ? r.tp2FormatifHadir : isAutoRank ? r.tp2FormatifAuto : r.tp2Formatif),
-        fmtInt(isWeighted ? r.tp2 : isAutoRank ? r.tp2Auto : r.tp2Pure),
-        fmtInt(isWeighted ? r.tp3PraktekHadir : isAutoRank ? r.tp3PraktekAuto : r.tp3Praktek),
-        fmtInt(isWeighted ? r.tp3FormatifHadir : isAutoRank ? r.tp3FormatifAuto : r.tp3Formatif),
-        fmtInt(isWeighted ? r.tp3 : isAutoRank ? r.tp3Auto : r.tp3Pure),
-        fmtInt(isWeighted ? r.tp4PraktekHadir : isAutoRank ? r.tp4PraktekAuto : r.tp4Praktek),
-        fmtInt(isWeighted ? r.tp4FormatifHadir : isAutoRank ? r.tp4FormatifAuto : r.tp4Formatif),
-        fmtInt(isWeighted ? r.tp4 : isAutoRank ? r.tp4Auto : r.tp4Pure),
-        fmtInt(isWeighted ? r.rataRataTpRaw : isAutoRank ? r.rataRataTpAuto : r.rataRataTpPure),
-        fmtInt(isWeighted ? r.rataRataTp : isAutoRank ? r.rataRataTpAuto : r.rataRataTpPure),
-        fmtInt(isWeighted ? r.nilaiSas : isAutoRank ? r.nilaiSasAuto : r.nilaiSasAsli),
-        fmtInt(isWeighted ? r.nilaiRapot : isAutoRank ? r.nilaiRapotAuto : r.nilaiRapotAsli),
+        fmtInt(
+          isWeighted
+            ? r.tp1PraktekHadir
+            : isAutoRank
+            ? r.tp1PraktekAuto
+            : isRawWeighted
+            ? r.tp1PraktekRawWeighted
+            : r.tp1Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp1FormatifHadir
+            : isAutoRank
+            ? r.tp1FormatifAuto
+            : isRawWeighted
+            ? r.tp1FormatifRawWeighted
+            : r.tp1Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp1
+            : isAutoRank
+            ? r.tp1Auto
+            : isRawWeighted
+            ? r.tp1RawWeighted
+            : r.tp1Pure
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp2PraktekHadir
+            : isAutoRank
+            ? r.tp2PraktekAuto
+            : isRawWeighted
+            ? r.tp2PraktekRawWeighted
+            : r.tp2Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp2FormatifHadir
+            : isAutoRank
+            ? r.tp2FormatifAuto
+            : isRawWeighted
+            ? r.tp2FormatifRawWeighted
+            : r.tp2Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp2
+            : isAutoRank
+            ? r.tp2Auto
+            : isRawWeighted
+            ? r.tp2RawWeighted
+            : r.tp2Pure
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp3PraktekHadir
+            : isAutoRank
+            ? r.tp3PraktekAuto
+            : isRawWeighted
+            ? r.tp3PraktekRawWeighted
+            : r.tp3Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp3FormatifHadir
+            : isAutoRank
+            ? r.tp3FormatifAuto
+            : isRawWeighted
+            ? r.tp3FormatifRawWeighted
+            : r.tp3Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp3
+            : isAutoRank
+            ? r.tp3Auto
+            : isRawWeighted
+            ? r.tp3RawWeighted
+            : r.tp3Pure
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp4PraktekHadir
+            : isAutoRank
+            ? r.tp4PraktekAuto
+            : isRawWeighted
+            ? r.tp4PraktekRawWeighted
+            : r.tp4Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp4FormatifHadir
+            : isAutoRank
+            ? r.tp4FormatifAuto
+            : isRawWeighted
+            ? r.tp4FormatifRawWeighted
+            : r.tp4Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? r.tp4
+            : isAutoRank
+            ? r.tp4Auto
+            : isRawWeighted
+            ? r.tp4RawWeighted
+            : r.tp4Pure
+        ),
+        fmtInt(
+          isWeighted
+            ? r.rataRataTpRaw
+            : isAutoRank
+            ? r.rataRataTpAuto
+            : r.rataRataTpPure
+        ),
+        fmtInt(
+          isWeighted
+            ? r.rataRataTp
+            : isAutoRank
+            ? r.rataRataTpAuto
+            : isRawWeighted
+            ? r.rataRataTpRawWeighted
+            : r.rataRataTpPure
+        ),
+        fmtInt(
+          isWeighted
+            ? r.nilaiSas
+            : isAutoRank
+            ? r.nilaiSasAuto
+            : isRawWeighted
+            ? r.nilaiSasRawWeighted
+            : r.nilaiSasAsli
+        ),
+        fmtInt(
+          isWeighted
+            ? r.nilaiRapot
+            : isAutoRank
+            ? r.nilaiRapotAuto
+            : isRawWeighted
+            ? r.nilaiRapotRawWeighted
+            : r.nilaiRapotAsli
+        ),
         ket.statuses[0],
         ket.statuses[1],
         ket.statuses[2],
@@ -479,6 +808,8 @@ export function exportToPdf(
     ? 'Pembobotan_Kehadiran'
     : isAutoRank
     ? 'Otomatis_Kehadiran_100'
+    : isRawWeighted
+    ? 'Asli_Bobot_Kehadiran'
     : 'Nilai_Asli_Upload';
   doc.save(`Laporan_Nilai_Rapot_${suffix}_${safeKelas}_${schoolMeta.semester}.pdf`);
 }
@@ -490,10 +821,13 @@ export function exportSingleStudentPdf(
 ) {
   const isWeighted = version === 'weighted';
   const isAutoRank = version === 'attendance_rank';
+  const isRawWeighted = version === 'raw_weighted';
   const activeKet = isWeighted
     ? report.ketercapaianTp
     : isAutoRank
     ? report.ketercapaianTpAuto
+    : isRawWeighted
+    ? report.ketercapaianTpRawWeighted
     : report.ketercapaianTpAsli;
   const { config: classConfig } = resolveEffectiveFormulaForClass(config, report.kelas);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -507,6 +841,8 @@ export function exportSingleStudentPdf(
       ? 'LAPORAN RINGKASAN NILAI & KEHADIRAN SISWA (VERSI 1)'
       : isAutoRank
       ? 'LAPORAN RINGKASAN NILAI OTOMATIS KEHADIRAN — 100% TERTINGGI (VERSI 3)'
+      : isRawWeighted
+      ? 'LAPORAN RINGKASAN NILAI ASLI x BOBOT KEHADIRAN (VERSI 4)'
       : 'LAPORAN RINGKASAN NILAI ASLI SISWA — TANPA PEMBOBOTAN (VERSI 2)',
     15,
     18
@@ -572,8 +908,16 @@ export function exportSingleStudentPdf(
         'TP',
         'Praktek Awal',
         'Formatif Awal',
-        isAutoRank ? 'Praktek Auto' : 'Praktek x Hadir',
-        isAutoRank ? 'Formatif Auto' : 'Formatif x Hadir',
+        isAutoRank
+          ? 'Praktek Auto'
+          : isRawWeighted
+          ? `Prk x ${report.persentaseBobotKehadiran}%`
+          : 'Praktek x Hadir',
+        isAutoRank
+          ? 'Formatif Auto'
+          : isRawWeighted
+          ? `Frm x ${report.persentaseBobotKehadiran}%`
+          : 'Formatif x Hadir',
         'Rata2 TP',
         '(TP+SAS)/2',
         'Ketercapaian',
@@ -584,9 +928,33 @@ export function exportSingleStudentPdf(
         'TP 1',
         fmtInt(report.tp1Praktek),
         fmtInt(report.tp1Formatif),
-        fmtInt(isWeighted ? report.tp1PraktekHadir : isAutoRank ? report.tp1PraktekAuto : report.tp1Praktek),
-        fmtInt(isWeighted ? report.tp1FormatifHadir : isAutoRank ? report.tp1FormatifAuto : report.tp1Formatif),
-        fmtInt(isWeighted ? report.tp1 : isAutoRank ? report.tp1Auto : report.tp1Pure),
+        fmtInt(
+          isWeighted
+            ? report.tp1PraktekHadir
+            : isAutoRank
+            ? report.tp1PraktekAuto
+            : isRawWeighted
+            ? report.tp1PraktekRawWeighted
+            : report.tp1Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp1FormatifHadir
+            : isAutoRank
+            ? report.tp1FormatifAuto
+            : isRawWeighted
+            ? report.tp1FormatifRawWeighted
+            : report.tp1Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp1
+            : isAutoRank
+            ? report.tp1Auto
+            : isRawWeighted
+            ? report.tp1RawWeighted
+            : report.tp1Pure
+        ),
         fmtInt(activeKet.scores[0]),
         formatTpKet(activeKet.statuses[0]),
       ],
@@ -594,9 +962,33 @@ export function exportSingleStudentPdf(
         'TP 2',
         fmtInt(report.tp2Praktek),
         fmtInt(report.tp2Formatif),
-        fmtInt(isWeighted ? report.tp2PraktekHadir : isAutoRank ? report.tp2PraktekAuto : report.tp2Praktek),
-        fmtInt(isWeighted ? report.tp2FormatifHadir : isAutoRank ? report.tp2FormatifAuto : report.tp2Formatif),
-        fmtInt(isWeighted ? report.tp2 : isAutoRank ? report.tp2Auto : report.tp2Pure),
+        fmtInt(
+          isWeighted
+            ? report.tp2PraktekHadir
+            : isAutoRank
+            ? report.tp2PraktekAuto
+            : isRawWeighted
+            ? report.tp2PraktekRawWeighted
+            : report.tp2Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp2FormatifHadir
+            : isAutoRank
+            ? report.tp2FormatifAuto
+            : isRawWeighted
+            ? report.tp2FormatifRawWeighted
+            : report.tp2Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp2
+            : isAutoRank
+            ? report.tp2Auto
+            : isRawWeighted
+            ? report.tp2RawWeighted
+            : report.tp2Pure
+        ),
         fmtInt(activeKet.scores[1]),
         formatTpKet(activeKet.statuses[1]),
       ],
@@ -604,9 +996,33 @@ export function exportSingleStudentPdf(
         'TP 3',
         fmtInt(report.tp3Praktek),
         fmtInt(report.tp3Formatif),
-        fmtInt(isWeighted ? report.tp3PraktekHadir : isAutoRank ? report.tp3PraktekAuto : report.tp3Praktek),
-        fmtInt(isWeighted ? report.tp3FormatifHadir : isAutoRank ? report.tp3FormatifAuto : report.tp3Formatif),
-        fmtInt(isWeighted ? report.tp3 : isAutoRank ? report.tp3Auto : report.tp3Pure),
+        fmtInt(
+          isWeighted
+            ? report.tp3PraktekHadir
+            : isAutoRank
+            ? report.tp3PraktekAuto
+            : isRawWeighted
+            ? report.tp3PraktekRawWeighted
+            : report.tp3Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp3FormatifHadir
+            : isAutoRank
+            ? report.tp3FormatifAuto
+            : isRawWeighted
+            ? report.tp3FormatifRawWeighted
+            : report.tp3Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp3
+            : isAutoRank
+            ? report.tp3Auto
+            : isRawWeighted
+            ? report.tp3RawWeighted
+            : report.tp3Pure
+        ),
         fmtInt(activeKet.scores[2]),
         formatTpKet(activeKet.statuses[2]),
       ],
@@ -614,9 +1030,33 @@ export function exportSingleStudentPdf(
         'TP 4',
         fmtInt(report.tp4Praktek),
         fmtInt(report.tp4Formatif),
-        fmtInt(isWeighted ? report.tp4PraktekHadir : isAutoRank ? report.tp4PraktekAuto : report.tp4Praktek),
-        fmtInt(isWeighted ? report.tp4FormatifHadir : isAutoRank ? report.tp4FormatifAuto : report.tp4Formatif),
-        fmtInt(isWeighted ? report.tp4 : isAutoRank ? report.tp4Auto : report.tp4Pure),
+        fmtInt(
+          isWeighted
+            ? report.tp4PraktekHadir
+            : isAutoRank
+            ? report.tp4PraktekAuto
+            : isRawWeighted
+            ? report.tp4PraktekRawWeighted
+            : report.tp4Praktek
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp4FormatifHadir
+            : isAutoRank
+            ? report.tp4FormatifAuto
+            : isRawWeighted
+            ? report.tp4FormatifRawWeighted
+            : report.tp4Formatif
+        ),
+        fmtInt(
+          isWeighted
+            ? report.tp4
+            : isAutoRank
+            ? report.tp4Auto
+            : isRawWeighted
+            ? report.tp4RawWeighted
+            : report.tp4Pure
+        ),
         fmtInt(activeKet.scores[3]),
         formatTpKet(activeKet.statuses[3]),
       ],
@@ -626,7 +1066,15 @@ export function exportSingleStudentPdf(
         '-',
         '-',
         '-',
-        fmtInt(isWeighted ? report.rataRataTp : isAutoRank ? report.rataRataTpAuto : report.rataRataTpPure),
+        fmtInt(
+          isWeighted
+            ? report.rataRataTp
+            : isAutoRank
+            ? report.rataRataTpAuto
+            : isRawWeighted
+            ? report.rataRataTpRawWeighted
+            : report.rataRataTpPure
+        ),
         '-',
         'Rata-rata TP 1-4',
       ],
@@ -636,7 +1084,15 @@ export function exportSingleStudentPdf(
         '-',
         '-',
         '-',
-        fmtInt(isWeighted ? report.nilaiSas : isAutoRank ? report.nilaiSasAuto : report.nilaiSasAsli),
+        fmtInt(
+          isWeighted
+            ? report.nilaiSas
+            : isAutoRank
+            ? report.nilaiSasAuto
+            : isRawWeighted
+            ? report.nilaiSasRawWeighted
+            : report.nilaiSasAsli
+        ),
         '-',
         'Sumatif Akhir Semester',
       ],
@@ -671,11 +1127,25 @@ export function exportSingleStudentPdf(
               `${report.persentaseKehadiran}%`,
             ],
           ]
+        : isRawWeighted
+        ? [
+            [
+              'Bobot Kehadiran TP (Versi 4)',
+              `((H*${classConfig.bobotHadir}+S*${classConfig.bobotSakit}+I*${classConfig.bobotIzin}+A*${classConfig.bobotAlpa})/${classConfig.hariEfektif}) x Prk/Frm Asli`,
+              `${report.persentaseBobotKehadiran}%`,
+            ],
+          ]
         : []),
       [
         'Kontribusi Rata-rata TP',
         `${config.bobotTP}% x ${fmtInt(
-          isWeighted ? report.rataRataTp : isAutoRank ? report.rataRataTpAuto : report.rataRataTpPure
+          isWeighted
+            ? report.rataRataTp
+            : isAutoRank
+            ? report.rataRataTpAuto
+            : isRawWeighted
+            ? report.rataRataTpRawWeighted
+            : report.rataRataTpPure
         )}`,
         String(
           fmtInt(
@@ -683,6 +1153,8 @@ export function exportSingleStudentPdf(
               ? report.kontribusiTP
               : isAutoRank
               ? report.kontribusiTpAuto
+              : isRawWeighted
+              ? report.kontribusiTpRawWeighted
               : report.kontribusiTpAsli
           )
         ),
@@ -690,7 +1162,13 @@ export function exportSingleStudentPdf(
       [
         'Kontribusi Nilai SAS',
         `${config.bobotSAS}% x ${fmtInt(
-          isWeighted ? report.nilaiSas : isAutoRank ? report.nilaiSasAuto : report.nilaiSasAsli
+          isWeighted
+            ? report.nilaiSas
+            : isAutoRank
+            ? report.nilaiSasAuto
+            : isRawWeighted
+            ? report.nilaiSasRawWeighted
+            : report.nilaiSasAsli
         )}`,
         String(
           fmtInt(
@@ -698,6 +1176,8 @@ export function exportSingleStudentPdf(
               ? report.kontribusiSAS
               : isAutoRank
               ? report.kontribusiSasAuto
+              : isRawWeighted
+              ? report.kontribusiSasRawWeighted
               : report.kontribusiSasAsli
           )
         ),
@@ -711,6 +1191,8 @@ export function exportSingleStudentPdf(
               ? report.nilaiRapotSebelumClamp
               : isAutoRank
               ? report.nilaiRapotAutoSebelumClamp
+              : isRawWeighted
+              ? report.nilaiRapotRawWeightedSebelumClamp
               : report.nilaiRapotAsliSebelumClamp
           )
         ),
@@ -725,6 +1207,8 @@ export function exportSingleStudentPdf(
           ? 'NILAI RAPOT AKHIR (PEMBOBOTAN)'
           : isAutoRank
           ? 'NILAI RAPOT AKHIR (OTOMATIS KEHADIRAN 100%)'
+          : isRawWeighted
+          ? 'NILAI RAPOT AKHIR (ASLI x BOBOT KEHADIRAN)'
           : 'NILAI RAPOT AKHIR (ASLI UPLOAD)',
         `Batas ${config.minNilaiRapot}-${config.maxNilaiRapot} (bulat tanpa desimal)`,
         String(
@@ -733,6 +1217,8 @@ export function exportSingleStudentPdf(
               ? report.nilaiRapot
               : isAutoRank
               ? report.nilaiRapotAuto
+              : isRawWeighted
+              ? report.nilaiRapotRawWeighted
               : report.nilaiRapotAsli
           )
         ),

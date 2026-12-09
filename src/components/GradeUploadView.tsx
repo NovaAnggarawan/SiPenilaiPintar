@@ -584,7 +584,7 @@ export function GradeUploadView({
                       </td>
                       <td
                         className="px-4 py-2.5 text-right font-bold text-teal-800 whitespace-nowrap"
-                        title={`V1: ${preview.nilaiRapot} · V2 Asli: ${preview.nilaiRapotAsli} · V3 Otomatis 100%: ${preview.nilaiRapotAuto}`}
+                        title={`V1: ${preview.nilaiRapot} · V2 Asli: ${preview.nilaiRapotAsli} · V3 Otomatis 100%: ${preview.nilaiRapotAuto} · V4 Asli×Hadir (${preview.persentaseBobotKehadiran}%): ${preview.nilaiRapotRawWeighted}`}
                       >
                         {preview.nilaiRapot}
                       </td>

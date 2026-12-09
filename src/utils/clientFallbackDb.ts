@@ -153,7 +153,14 @@ export const localFallbackApi = {
   getSavedGradingVersion(): GradingVersion {
     try {
       const v = window.localStorage.getItem(VERSION_STORAGE_KEY);
-      if (v === 'raw' || v === 'weighted' || v === 'attendance_rank') return v;
+      if (
+        v === 'raw' ||
+        v === 'weighted' ||
+        v === 'attendance_rank' ||
+        v === 'raw_weighted'
+      ) {
+        return v;
+      }
     } catch {
       // Ignore storage errors
     }
@@ -351,7 +358,8 @@ export const localFallbackApi = {
     const restoredVersion =
       obj.gradingVersion === 'raw' ||
       obj.gradingVersion === 'weighted' ||
-      obj.gradingVersion === 'attendance_rank'
+      obj.gradingVersion === 'attendance_rank' ||
+      obj.gradingVersion === 'raw_weighted'
         ? obj.gradingVersion
         : undefined;
     if (restoredVersion) {

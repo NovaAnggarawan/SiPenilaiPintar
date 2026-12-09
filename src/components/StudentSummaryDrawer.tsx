@@ -24,10 +24,13 @@ export function StudentSummaryDrawer({
   const isWeighted = gradingVersion === 'weighted';
   const isRaw = gradingVersion === 'raw';
   const isAutoRank = gradingVersion === 'attendance_rank';
+  const isRawWeighted = gradingVersion === 'raw_weighted';
   const activeKet = isWeighted
     ? student.ketercapaianTp
     : isAutoRank
     ? student.ketercapaianTpAuto
+    : isRawWeighted
+    ? student.ketercapaianTpRawWeighted
     : student.ketercapaianTpAsli;
   const { config: classConfig, hasOverride } = resolveEffectiveFormulaForClass(
     config,
@@ -39,9 +42,23 @@ export function StudentSummaryDrawer({
       label: 'TP 1',
       praktek: student.tp1Praktek,
       formatif: student.tp1Formatif,
-      praktekAkhir: isAutoRank ? student.tp1PraktekAuto : student.tp1PraktekHadir,
-      formatifAkhir: isAutoRank ? student.tp1FormatifAuto : student.tp1FormatifHadir,
-      score: isWeighted ? student.tp1 : isAutoRank ? student.tp1Auto : student.tp1Pure,
+      praktekAkhir: isAutoRank
+        ? student.tp1PraktekAuto
+        : isRawWeighted
+        ? student.tp1PraktekRawWeighted
+        : student.tp1PraktekHadir,
+      formatifAkhir: isAutoRank
+        ? student.tp1FormatifAuto
+        : isRawWeighted
+        ? student.tp1FormatifRawWeighted
+        : student.tp1FormatifHadir,
+      score: isWeighted
+        ? student.tp1
+        : isAutoRank
+        ? student.tp1Auto
+        : isRawWeighted
+        ? student.tp1RawWeighted
+        : student.tp1Pure,
       ketScore: activeKet.scores[0],
       status: activeKet.statuses[0],
     },
@@ -49,9 +66,23 @@ export function StudentSummaryDrawer({
       label: 'TP 2',
       praktek: student.tp2Praktek,
       formatif: student.tp2Formatif,
-      praktekAkhir: isAutoRank ? student.tp2PraktekAuto : student.tp2PraktekHadir,
-      formatifAkhir: isAutoRank ? student.tp2FormatifAuto : student.tp2FormatifHadir,
-      score: isWeighted ? student.tp2 : isAutoRank ? student.tp2Auto : student.tp2Pure,
+      praktekAkhir: isAutoRank
+        ? student.tp2PraktekAuto
+        : isRawWeighted
+        ? student.tp2PraktekRawWeighted
+        : student.tp2PraktekHadir,
+      formatifAkhir: isAutoRank
+        ? student.tp2FormatifAuto
+        : isRawWeighted
+        ? student.tp2FormatifRawWeighted
+        : student.tp2FormatifHadir,
+      score: isWeighted
+        ? student.tp2
+        : isAutoRank
+        ? student.tp2Auto
+        : isRawWeighted
+        ? student.tp2RawWeighted
+        : student.tp2Pure,
       ketScore: activeKet.scores[1],
       status: activeKet.statuses[1],
     },
@@ -59,9 +90,23 @@ export function StudentSummaryDrawer({
       label: 'TP 3',
       praktek: student.tp3Praktek,
       formatif: student.tp3Formatif,
-      praktekAkhir: isAutoRank ? student.tp3PraktekAuto : student.tp3PraktekHadir,
-      formatifAkhir: isAutoRank ? student.tp3FormatifAuto : student.tp3FormatifHadir,
-      score: isWeighted ? student.tp3 : isAutoRank ? student.tp3Auto : student.tp3Pure,
+      praktekAkhir: isAutoRank
+        ? student.tp3PraktekAuto
+        : isRawWeighted
+        ? student.tp3PraktekRawWeighted
+        : student.tp3PraktekHadir,
+      formatifAkhir: isAutoRank
+        ? student.tp3FormatifAuto
+        : isRawWeighted
+        ? student.tp3FormatifRawWeighted
+        : student.tp3FormatifHadir,
+      score: isWeighted
+        ? student.tp3
+        : isAutoRank
+        ? student.tp3Auto
+        : isRawWeighted
+        ? student.tp3RawWeighted
+        : student.tp3Pure,
       ketScore: activeKet.scores[2],
       status: activeKet.statuses[2],
     },
@@ -69,9 +114,23 @@ export function StudentSummaryDrawer({
       label: 'TP 4',
       praktek: student.tp4Praktek,
       formatif: student.tp4Formatif,
-      praktekAkhir: isAutoRank ? student.tp4PraktekAuto : student.tp4PraktekHadir,
-      formatifAkhir: isAutoRank ? student.tp4FormatifAuto : student.tp4FormatifHadir,
-      score: isWeighted ? student.tp4 : isAutoRank ? student.tp4Auto : student.tp4Pure,
+      praktekAkhir: isAutoRank
+        ? student.tp4PraktekAuto
+        : isRawWeighted
+        ? student.tp4PraktekRawWeighted
+        : student.tp4PraktekHadir,
+      formatifAkhir: isAutoRank
+        ? student.tp4FormatifAuto
+        : isRawWeighted
+        ? student.tp4FormatifRawWeighted
+        : student.tp4FormatifHadir,
+      score: isWeighted
+        ? student.tp4
+        : isAutoRank
+        ? student.tp4Auto
+        : isRawWeighted
+        ? student.tp4RawWeighted
+        : student.tp4Pure,
       ketScore: activeKet.scores[3],
       status: activeKet.statuses[3],
     },
@@ -137,6 +196,8 @@ export function StudentSummaryDrawer({
                     ? 'Nilai Rapot (Pembobotan)'
                     : isAutoRank
                     ? 'Nilai Rapot (Otomatis Kehadiran)'
+                    : isRawWeighted
+                    ? 'Nilai Rapot (Asli × Bobot Hadir)'
                     : 'Nilai Rapot Aktif (Asli)'}
                 </p>
                 <p className="text-2xl font-bold font-mono-num text-slate-900 mt-1">
@@ -144,22 +205,44 @@ export function StudentSummaryDrawer({
                     ? student.nilaiRapot
                     : isAutoRank
                     ? student.nilaiRapotAuto
+                    : isRawWeighted
+                    ? student.nilaiRapotRawWeighted
                     : student.nilaiRapotAsli}
                 </p>
                 <p
                   className={`text-xs font-mono-num mt-0.5 font-medium ${
                     isRaw
                       ? 'text-slate-500'
-                      : (isAutoRank ? student.selisihAuto : student.selisihKonversi) >= 0
+                      : (isAutoRank
+                          ? student.selisihAuto
+                          : isRawWeighted
+                          ? student.selisihRawWeighted
+                          : student.selisihKonversi) >= 0
                       ? 'text-emerald-700'
                       : 'text-rose-700'
                   }`}
                 >
                   {isRaw
                     ? 'Versi 2: Tanpa pembobotan'
-                    : (isAutoRank ? student.selisihAuto : student.selisihKonversi) >= 0
-                    ? `+${isAutoRank ? student.selisihAuto : student.selisihKonversi} poin penyesuaian`
-                    : `${isAutoRank ? student.selisihAuto : student.selisihKonversi} poin penyesuaian`}
+                    : (isAutoRank
+                        ? student.selisihAuto
+                        : isRawWeighted
+                        ? student.selisihRawWeighted
+                        : student.selisihKonversi) >= 0
+                    ? `+${
+                        isAutoRank
+                          ? student.selisihAuto
+                          : isRawWeighted
+                          ? student.selisihRawWeighted
+                          : student.selisihKonversi
+                      } poin penyesuaian`
+                    : `${
+                        isAutoRank
+                          ? student.selisihAuto
+                          : isRawWeighted
+                          ? student.selisihRawWeighted
+                          : student.selisihKonversi
+                      } poin penyesuaian`}
                 </p>
               </div>
               <div className="p-4">
@@ -225,6 +308,8 @@ export function StudentSummaryDrawer({
                   ? 'Rincian TP 1–4 (Pembobotan Kehadiran)'
                   : isAutoRank
                   ? 'Rincian TP 1–4 (Otomatis Kehadiran 100% Tertinggi)'
+                  : isRawWeighted
+                  ? `Rincian TP 1–4 (Asli × Bobot Kehadiran ${student.persentaseBobotKehadiran}%)`
                   : 'Rincian TP 1–4 (Nilai Asli Upload)'}
               </h3>
               <span className="text-xs font-mono-num text-slate-600">
@@ -232,6 +317,8 @@ export function StudentSummaryDrawer({
                   ? `Rata2 TP: ${student.rataRataTp} · SAS: ${student.nilaiSas}`
                   : isAutoRank
                   ? `Rata2 TP: ${student.rataRataTpAuto} · SAS: ${student.nilaiSasAuto}`
+                  : isRawWeighted
+                  ? `Rata2 TP: ${student.rataRataTpRawWeighted} · SAS: ${student.nilaiSasRawWeighted}`
                   : `Rata2 TP: ${student.rataRataTpPure} · SAS: ${student.nilaiSasAsli}`}
               </span>
             </div>
@@ -354,6 +441,19 @@ export function StudentSummaryDrawer({
                       </td>
                     </tr>
                   )}
+                  {isRawWeighted && (
+                    <tr>
+                      <td className="px-4 py-2.5 font-sans text-slate-700">
+                        Bobot Kehadiran TP (Versi 4)
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-500">
+                        ((H×{classConfig.bobotHadir}+S×{classConfig.bobotSakit}+I×{classConfig.bobotIzin}+A×{classConfig.bobotAlpa})/{classConfig.hariEfektif}) × Prk/Frm Asli
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-medium text-amber-700">
+                        {student.persentaseBobotKehadiran}%
+                      </td>
+                    </tr>
+                  )}
                   <tr>
                     <td className="px-4 py-2.5 font-sans text-slate-700">
                       Kontribusi Rata-rata TP
@@ -364,6 +464,8 @@ export function StudentSummaryDrawer({
                         ? student.rataRataTp
                         : isAutoRank
                         ? student.rataRataTpAuto
+                        : isRawWeighted
+                        ? student.rataRataTpRawWeighted
                         : student.rataRataTpPure}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
@@ -371,6 +473,8 @@ export function StudentSummaryDrawer({
                         ? student.kontribusiTP
                         : isAutoRank
                         ? student.kontribusiTpAuto
+                        : isRawWeighted
+                        ? student.kontribusiTpRawWeighted
                         : student.kontribusiTpAsli}
                     </td>
                   </tr>
@@ -384,6 +488,8 @@ export function StudentSummaryDrawer({
                         ? student.nilaiSas
                         : isAutoRank
                         ? student.nilaiSasAuto
+                        : isRawWeighted
+                        ? student.nilaiSasRawWeighted
                         : student.nilaiSasAsli}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">
@@ -391,6 +497,8 @@ export function StudentSummaryDrawer({
                         ? student.kontribusiSAS
                         : isAutoRank
                         ? student.kontribusiSasAuto
+                        : isRawWeighted
+                        ? student.kontribusiSasRawWeighted
                         : student.kontribusiSasAsli}
                     </td>
                   </tr>
@@ -406,6 +514,8 @@ export function StudentSummaryDrawer({
                         ? student.nilaiRapotSebelumClamp
                         : isAutoRank
                         ? student.nilaiRapotAutoSebelumClamp
+                        : isRawWeighted
+                        ? student.nilaiRapotRawWeightedSebelumClamp
                         : student.nilaiRapotAsliSebelumClamp}
                     </td>
                   </tr>
@@ -415,6 +525,8 @@ export function StudentSummaryDrawer({
                         ? 'Nilai Rapot Akhir (Pembobotan)'
                         : isAutoRank
                         ? 'Nilai Rapot Akhir (Otomatis Kehadiran)'
+                        : isRawWeighted
+                        ? 'Nilai Rapot Akhir (Asli × Bobot Hadir)'
                         : 'Nilai Rapot Akhir (Asli Upload)'}
                     </td>
                     <td className="px-4 py-3 text-slate-600 font-sans">
@@ -425,6 +537,8 @@ export function StudentSummaryDrawer({
                         ? student.nilaiRapot
                         : isAutoRank
                         ? student.nilaiRapotAuto
+                        : isRawWeighted
+                        ? student.nilaiRapotRawWeighted
                         : student.nilaiRapotAsli}
                     </td>
                   </tr>

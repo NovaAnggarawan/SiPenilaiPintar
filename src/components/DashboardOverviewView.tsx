@@ -43,13 +43,26 @@ export function DashboardOverviewView({
   const isWeighted = gradingVersion === 'weighted';
   const isRaw = gradingVersion === 'raw';
   const isAutoRank = gradingVersion === 'attendance_rank';
+  const isRawWeighted = gradingVersion === 'raw_weighted';
   const [syncing, setSyncing] = useState(false);
 
   const getActiveRapot = (r: ComputedStudentReport) =>
-    isWeighted ? r.nilaiRapot : isAutoRank ? r.nilaiRapotAuto : r.nilaiRapotAsli;
+    isWeighted
+      ? r.nilaiRapot
+      : isAutoRank
+      ? r.nilaiRapotAuto
+      : isRawWeighted
+      ? r.nilaiRapotRawWeighted
+      : r.nilaiRapotAsli;
 
   const getActiveDiff = (r: ComputedStudentReport) =>
-    isWeighted ? r.selisihKonversi : isAutoRank ? r.selisihAuto : 0;
+    isWeighted
+      ? r.selisihKonversi
+      : isAutoRank
+      ? r.selisihAuto
+      : isRawWeighted
+      ? r.selisihRawWeighted
+      : 0;
 
   const availableClasses = useMemo(() => {
     const set = new Set(reports.map((r) => r.kelas));
@@ -74,7 +87,14 @@ export function DashboardOverviewView({
     }
     const sumRapot = filteredReports.reduce(
       (acc, r) =>
-        acc + (isWeighted ? r.nilaiRapot : isAutoRank ? r.nilaiRapotAuto : r.nilaiRapotAsli),
+        acc +
+        (isWeighted
+          ? r.nilaiRapot
+          : isAutoRank
+          ? r.nilaiRapotAuto
+          : isRawWeighted
+          ? r.nilaiRapotRawWeighted
+          : r.nilaiRapotAsli),
       0
     );
     const sumAkademik = filteredReports.reduce((acc, r) => acc + r.nilaiRapotAsli, 0);
@@ -95,7 +115,7 @@ export function DashboardOverviewView({
       izinSakitCount,
       alpaCount,
     };
-  }, [filteredReports, isWeighted, isAutoRank]);
+  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted]);
 
   const classBreakdown = useMemo(() => {
     const map = new Map<string, ComputedStudentReport[]>();
@@ -120,6 +140,9 @@ export function DashboardOverviewView({
         const avgAuto = Math.round(
           list.reduce((sum, item) => sum + item.nilaiRapotAuto, 0) / count
         );
+        const avgRawWeighted = Math.round(
+          list.reduce((sum, item) => sum + item.nilaiRapotRawWeighted, 0) / count
+        );
         const alpaStudents = list.filter((item) => item.alpa > 0).length;
         return {
           kelas,
@@ -128,6 +151,7 @@ export function DashboardOverviewView({
           avgAsli,
           avgWeighted,
           avgAuto,
+          avgRawWeighted,
           alpaStudents,
         };
       });
@@ -140,10 +164,12 @@ export function DashboardOverviewView({
         ? b.nilaiRapot - a.nilaiRapot
         : isAutoRank
         ? b.nilaiRapotAuto - a.nilaiRapotAuto
+        : isRawWeighted
+        ? b.nilaiRapotRawWeighted - a.nilaiRapotRawWeighted
         : b.nilaiRapotAsli - a.nilaiRapotAsli
     );
     return [...sortedByRapot.slice(0, 6), ...sortedByRapot.slice(-3)];
-  }, [filteredReports, isWeighted, isAutoRank]);
+  }, [filteredReports, isWeighted, isAutoRank, isRawWeighted]);
 
   async function handleSync() {
     setSyncing(true);
@@ -210,7 +236,7 @@ export function DashboardOverviewView({
         </div>
       </div>
 
-      {/* Pemilih 3 Versi & Filter Kelas */}
+      {/* Pemilih 4 Versi & Filter Kelas */}
       <div className="bg-white border border-slate-200 rounded-lg p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-[240px] flex-1">
           <p className="text-xs font-semibold text-slate-900">
@@ -223,6 +249,8 @@ export function DashboardOverviewView({
               'Versi 2 aktif: Menggunakan nilai asli hasil upload apa adanya tanpa pembobotan kehadiran.'}
             {isAutoRank &&
               'Versi 3 aktif: Nilai TP otomatis disesuaikan dengan kehadiran (100% selalu tertinggi di atas ≤99%) tanpa mengubah nilai SAS asli.'}
+            {isRawWeighted &&
+              'Versi 4 aktif: Nilai semuanya asli (tanpa isi otomatis kosong/0), setiap TP (Praktek & Formatif) dikalikan bobot kehadirannya, nilai SAS & rumus rapot tetap sama.'}
           </p>
         </div>
 
@@ -275,6 +303,17 @@ export function DashboardOverviewView({
             >
               Versi 3: Otomatis Kehadiran (100% Tertinggi)
             </button>
+            <button
+              type="button"
+              onClick={() => onChangeGradingVersion('raw_weighted')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                isRawWeighted
+                  ? 'bg-amber-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              Versi 4: Asli × Bobot Kehadiran
+            </button>
           </div>
         </div>
       </div>
@@ -309,6 +348,8 @@ export function DashboardOverviewView({
               ? 'Rata-rata Nilai Rapot (Pembobotan)'
               : isAutoRank
               ? 'Rata-rata Nilai Rapot (Otomatis Kehadiran)'
+              : isRawWeighted
+              ? 'Rata-rata Nilai Rapot (Asli × Bobot Hadir)'
               : 'Rata-rata Nilai Rapot (Asli Upload)'}
           </p>
           <div className="mt-2 flex items-baseline gap-2.5">
@@ -366,6 +407,8 @@ export function DashboardOverviewView({
             {isRaw && 'Kehadiran tidak memengaruhi nilai pada Versi 2'}
             {isAutoRank &&
               'Siswa 100% dijamin lebih tinggi dari seluruh siswa ≤99%'}
+            {isRawWeighted &&
+              'Setiap Praktek & Formatif asli dikalikan bobot kehadiran (H/S/I/A)'}
           </p>
         </div>
 
@@ -382,6 +425,10 @@ export function DashboardOverviewView({
             ) : isAutoRank ? (
               <>
                 Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Prioritas 100% &gt; ≤99% (SAS asli tetap){' '}
+              </>
+            ) : isRawWeighted ? (
+              <>
+                Rapot {formulaConfig.minNilaiRapot}–{formulaConfig.maxNilaiRapot} · Prk &amp; Frm Asli × Bobot Hadir · SAS asli tetap{' '}
               </>
             ) : (
               <>
@@ -455,6 +502,7 @@ export function DashboardOverviewView({
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Rapot Asli (V2)</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Pembobotan (V1)</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Rata Otomatis 100% (V3)</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Rata Asli × Hadir (V4)</th>
                       <th className="px-5 py-2.5 text-right font-semibold">Aksi</th>
                     </tr>
                   </thead>
@@ -462,6 +510,7 @@ export function DashboardOverviewView({
                     {classBreakdown.map((cls) => {
                       const diffV1 = cls.avgWeighted - cls.avgAsli;
                       const diffV3 = cls.avgAuto - cls.avgAsli;
+                      const diffV4 = cls.avgRawWeighted - cls.avgAsli;
                       return (
                         <tr key={cls.kelas} className="hover:bg-slate-50 transition-colors">
                           <td className="px-5 py-3 font-semibold text-slate-900">
@@ -499,6 +548,16 @@ export function DashboardOverviewView({
                               ({diffV3 >= 0 ? `+${diffV3}` : diffV3})
                             </span>
                           </td>
+                          <td className="px-4 py-3 text-right font-mono-num font-bold text-amber-900">
+                            {cls.avgRawWeighted}{' '}
+                            <span
+                              className={`text-[11px] font-medium ${
+                                diffV4 >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              ({diffV4 >= 0 ? `+${diffV4}` : diffV4})
+                            </span>
+                          </td>
                           <td className="px-5 py-3 text-right">
                             <button
                               type="button"
@@ -530,6 +589,8 @@ export function DashboardOverviewView({
                       ? 'Visualisasi Transparansi Konversi: Nilai Asli vs Nilai Rapot (Versi 1 Pembobotan)'
                       : isAutoRank
                       ? 'Visualisasi Nilai Otomatis Kehadiran: Nilai Asli vs Versi 3 (100% Tertinggi)'
+                      : isRawWeighted
+                      ? 'Visualisasi Nilai Asli × Bobot Kehadiran: Nilai Asli vs Versi 4'
                       : 'Ringkasan Nilai Rapot Versi 2 Asli Upload (Tanpa Pembobotan Kehadiran)'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -537,6 +598,8 @@ export function DashboardOverviewView({
                       ? 'Klik nama siswa untuk melihat rincian perhitungannya.'
                       : isAutoRank
                       ? 'Siswa kehadiran 100% dipastikan lebih tinggi daripada siswa kehadiran ≤99% (nilai SAS asli tidak diubah).'
+                      : isRawWeighted
+                      ? 'Setiap TP (Praktek & Formatif) asli dikalikan bobot kehadirannya; nilai SAS & rumus rapot tetap sama.'
                       : 'Menampilkan nilai rapot murni dari Praktek, Formatif, dan SAS yang diupload.'}
                   </p>
                 </div>
@@ -549,10 +612,18 @@ export function DashboardOverviewView({
                     <span className="inline-flex items-center gap-1.5">
                       <span
                         className={`w-2.5 h-2.5 inline-block rounded-xs ${
-                          isAutoRank ? 'bg-indigo-700' : 'bg-teal-700'
+                          isAutoRank
+                            ? 'bg-indigo-700'
+                            : isRawWeighted
+                            ? 'bg-amber-600'
+                            : 'bg-teal-700'
                         }`}
                       />
-                      {isAutoRank ? 'Nilai Rapot Versi 3 (Otomatis 100%)' : 'Nilai Rapot (Pembobotan Hadir)'}
+                      {isAutoRank
+                        ? 'Nilai Rapot Versi 3 (Otomatis 100%)'
+                        : isRawWeighted
+                        ? 'Nilai Rapot Versi 4 (Asli × Bobot Hadir)'
+                        : 'Nilai Rapot (Pembobotan Hadir)'}
                     </span>
                   )}
                 </div>
@@ -612,6 +683,8 @@ export function DashboardOverviewView({
                                     ? s.persentaseKehadiran >= 100
                                       ? 'bg-indigo-700'
                                       : 'bg-amber-600'
+                                    : isRawWeighted
+                                    ? 'bg-amber-600'
                                     : activeDiff >= 0
                                     ? 'bg-teal-700'
                                     : 'bg-rose-600'

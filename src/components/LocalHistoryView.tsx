@@ -205,6 +205,8 @@ export function LocalHistoryView({
                         ? 'Versi 2: Nilai Asli Upload'
                         : item.gradingVersion === 'attendance_rank'
                         ? 'Versi 3: Otomatis Kehadiran (100% Tertinggi)'
+                        : item.gradingVersion === 'raw_weighted'
+                        ? 'Versi 4: Asli × Bobot Kehadiran'
                         : 'Versi 1: Pembobotan Kehadiran'}
                     </span>
                   </div>

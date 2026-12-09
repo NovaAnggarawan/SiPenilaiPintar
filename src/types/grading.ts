@@ -2,7 +2,7 @@ export type JenisKelamin = 'L' | 'P';
 
 export type TpStatus = 'T' | 'R' | '';
 
-export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank';
+export type GradingVersion = 'weighted' | 'raw' | 'attendance_rank' | 'raw_weighted';
 
 export interface StudentRecord {
   id: string;
@@ -90,6 +90,8 @@ export interface ComputedStudentReport extends StudentRecord {
   hasClassOverride: boolean;
   rasioKehadiran: number; // 0..1
   persentaseKehadiran: number; // bilangan bulat 0..100
+  bobotKehadiranRasio: number; // 0..1 dari ((H*bobotHadir+S*bobotSakit+I*bobotIzin+A*bobotAlpa)/hariEfektif)
+  persentaseBobotKehadiran: number; // bilangan bulat 0..100
   nilaiKehadiran: number; // bilangan bulat dari (((H*1)+(S*0.8)+(I*0.7)+(A*0.5))/Total)*90
   // Praktek & Formatif setelah pembobotan (30% Nilai Kehadiran + 70% Nilai Asli)
   tp1PraktekHadir: number;
@@ -151,6 +153,27 @@ export interface ComputedStudentReport extends StudentRecord {
   nilaiRapotAuto: number;
   selisihAuto: number;
   ketercapaianTpAuto: TpAchievementResult;
+  // Versi 4: Nilai Asli × Bobot Kehadiran pada setiap TP (Praktek & Formatif), SAS & rumus rapot tetap sama
+  tp1PraktekRawWeighted: number;
+  tp1FormatifRawWeighted: number;
+  tp2PraktekRawWeighted: number;
+  tp2FormatifRawWeighted: number;
+  tp3PraktekRawWeighted: number;
+  tp3FormatifRawWeighted: number;
+  tp4PraktekRawWeighted: number;
+  tp4FormatifRawWeighted: number;
+  tp1RawWeighted: number;
+  tp2RawWeighted: number;
+  tp3RawWeighted: number;
+  tp4RawWeighted: number;
+  rataRataTpRawWeighted: number;
+  nilaiSasRawWeighted: number;
+  kontribusiTpRawWeighted: number;
+  kontribusiSasRawWeighted: number;
+  nilaiRapotRawWeightedSebelumClamp: number;
+  nilaiRapotRawWeighted: number;
+  selisihRawWeighted: number;
+  ketercapaianTpRawWeighted: TpAchievementResult;
   tierLabel: 'Hadir Penuh (100%)' | 'Pernah Absen (Sakit/Izin)' | 'Ada Alpa';
   kategoriKehadiran: 'Sangat Rajin' | 'Baik' | 'Perlu Perhatian';
   ketercapaianTp: TpAchievementResult;
